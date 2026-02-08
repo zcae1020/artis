@@ -1,6 +1,7 @@
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useAuth } from '@/hooks/useAuth';
+import { supabase } from '@/lib/supabase';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Alert, SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -8,7 +9,7 @@ import { Alert, SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'r
 export default function ProfileScreen() {
   const colorScheme = useColorScheme() ?? 'light';
   const theme = Colors[colorScheme];
-  const { user, signOut } = useAuth();
+  const { user, profile, isArtist, signOut, refreshProfile } = useAuth();
   const router = useRouter();
 
   const handleSignOut = async () => {
@@ -20,6 +21,23 @@ export default function ProfileScreen() {
     }
   };
 
+  const toggleRole = async () => {
+    // This is a MOCK helper to switch roles for testing/demo
+    const newRole = isArtist ? 'collector' : 'artist';
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ role: newRole })
+        .eq('id', user?.id);
+      
+      if (error) throw error;
+      await refreshProfile();
+      Alert.alert('Role Changed', `You are now a ${newRole}.`);
+    } catch (error: any) {
+      Alert.alert('Error', 'Wait! Make sure you have a profiles table with a role column in Supabase.');
+    }
+  };
+
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={styles.header}>
@@ -27,10 +45,25 @@ export default function ProfileScreen() {
           <Ionicons name="person" size={40} color={theme.icon} />
         </View>
         <Text style={[styles.email, { color: theme.text }]}>{user?.email}</Text>
-        <Text style={[styles.role, { color: theme.muted }]}>Collector Member</Text>
+        <TouchableOpacity onPress={toggleRole}>
+          <Text style={[styles.role, { color: theme.muted }]}>
+            {profile?.role === 'artist' ? 'Artist Member' : 'Collector Member'} (Tap to switch)
+          </Text>
+        </TouchableOpacity>
       </View>
 
       <View style={styles.section}>
+        {isArtist && (
+          <TouchableOpacity 
+            style={[styles.menuItem, { borderBottomColor: theme.border }]}
+            onPress={() => router.push('/artist/upload')}
+          >
+            <Ionicons name="cloud-upload-outline" size={24} color={theme.tint} />
+            <Text style={[styles.menuText, { color: theme.tint }]}>Upload Artwork</Text>
+            <Ionicons name="chevron-forward" size={20} color={theme.muted} />
+          </TouchableOpacity>
+        )}
+
         <TouchableOpacity style={[styles.menuItem, { borderBottomColor: theme.border }]}>
           <Ionicons name="heart-outline" size={24} color={theme.text} />
           <Text style={[styles.menuText, { color: theme.text }]}>Wishlist</Text>
