@@ -1,5 +1,5 @@
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { Stack, useRouter, useSegments } from 'expo-router';
+import { Stack, useRootNavigationState, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -17,19 +17,22 @@ function RootLayoutNav() {
   const router = useRouter();
   const colorScheme = useColorScheme();
 
+  const rootNavigationState = useRootNavigationState();
+
   useEffect(() => {
     if (loading) return;
+    if (!rootNavigationState?.key) return;
 
     const inAuthGroup = segments[0] === '(auth)';
 
     if (!session && !inAuthGroup) {
       // Redirect to login if not authenticated
-      router.replace('/login');
+      router.replace('/(auth)/login');
     } else if (session && inAuthGroup) {
       // Redirect to home if authenticated
       router.replace('/');
     }
-  }, [session, loading, segments]);
+  }, [session, loading, segments, rootNavigationState?.key]);
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>

@@ -18,7 +18,7 @@ import {
 } from 'react-native';
 
 export default function AdminDashboard() {
-  const { user, isAdmin, isDeveloper } = useAuth();
+  const { user, isAdmin, isDeveloper, loading: authLoading } = useAuth();
   const colorScheme = useColorScheme() ?? 'light';
   const theme = Colors[colorScheme];
   const router = useRouter();
@@ -28,13 +28,20 @@ export default function AdminDashboard() {
   const [updating, setUpdating] = useState<string | null>(null);
 
   useEffect(() => {
+    if (authLoading) return; // Wait for auth to be ready
+    
     if (!isAdmin) {
       Alert.alert('Access Denied', 'You do not have permission to view this page.');
-      router.back();
+      // Safer fallback navigation
+      if (router.canGoBack()) {
+        router.back();
+      } else {
+        router.replace('/');
+      }
       return;
     }
     fetchUsers();
-  }, [isAdmin]);
+  }, [isAdmin, authLoading]);
 
   const fetchUsers = async () => {
     try {
@@ -42,48 +49,47 @@ export default function AdminDashboard() {
       const { data, error } = await supabase
         .from('profiles')
         .select('*')
-        .order('created_at', { ascending: false });
+        .order('updated_at', { ascending: false });
 
-      if (error) throw error;
+      if (error) {
+          throw error;
+      }
       
-      // If the 'created_at' column doesn't exist in profiles, order might fail or return unordered.
-      // Based on types.ts, 'updated_at' exists. Let's try to stick to types.
-      // Retrying with updated_at if needed, but let's assume default select works.
       setUsers(data || []);
     } catch (error: any) {
       console.error('Error fetching users:', error);
-      Alert.alert('Error', 'Failed to fetch users');
+      Alert.alert('Error', 'Failed to fetch users: ' + error.message);
     } finally {
       setLoading(false);
     }
   };
-
+  
   const handleUpdateRole = async (userId: string, newRole: UserRole) => {
-    // Only developers can assign the developer role (optional safety, user said "Developer ... can do everything")
-    // But said "He should be able to edit all users' roles including his own"
+    // Only developers can assign the developer role
     if (newRole === 'developer' && !isDeveloper) {
         Alert.alert('Permission Denied', 'Only developers can assign the Developer role.');
         return;
     }
-    
-    // Safety check: Prevent changing one's own role to something lesser if not careful?
-    // User said "edit all users' roles including his own". So we allow it.
 
     try {
       setUpdating(userId);
-      const { error } = await supabase
+      
+      const { data, error } = await supabase
         .from('profiles')
         .update({ role: newRole })
-        .eq('id', userId);
+        .eq('id', userId)
+        .select();
 
-      if (error) throw error;
-
-      // Update local state
-      setUsers(users.map(u => u.id === userId ? { ...u, role: newRole } : u));
+      if (error) {
+        throw error;
+      }
+      
+      // Update local state immediately for better UX
+      setUsers(prevUsers => prevUsers.map(u => u.id === userId ? { ...u, role: newRole } : u));
       Alert.alert('Success', `Role updated to ${newRole}`);
     } catch (error: any) {
       console.error('Error updating role:', error);
-      Alert.alert('Error', 'Failed to update role');
+      Alert.alert('Error', 'Failed to update role: ' + (error.message || 'Unknown error'));
     } finally {
       setUpdating(null);
     }
@@ -161,6 +167,14 @@ export default function AdminDashboard() {
         renderItem={renderUserItem}
         keyExtractor={item => item.id}
         contentContainerStyle={styles.listContent}
+        ListEmptyComponent={
+            <View style={styles.center}>
+                <Text style={{ color: theme.text, marginTop: 20 }}>No users found.</Text>
+                <Text style={{ color: theme.muted, textAlign: 'center', marginTop: 8 }}>
+                    If you are seeing this, check RLS policies in Supabase.
+                </Text>
+            </View>
+        }
       />
     </SafeAreaView>
   );
