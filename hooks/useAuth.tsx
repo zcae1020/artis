@@ -81,11 +81,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  /*
+   * Role Hierarchy:
+   * Developer: Can do EVERYTHING (Admin + Artist + Collector)
+   * Admin: Can do Admin + Artist + Collector tasks. CANNOT do Developer tasks.
+   * Artist: Can do Artist + Collector tasks. CANNOT do Admin/Developer tasks.
+   * Collector (Default): Can do Collector tasks only.
+   */
   const isDeveloper = profile?.role === 'developer';
-  
-  // User requested: "Artist is unconditionally capable of being admin"
-  // User requested: "Developer role ... can do everything"
-  const isAdmin = isDeveloper || profile?.role === 'admin' || profile?.role === 'artist';
+  const isAdmin = isDeveloper || profile?.role === 'admin';
   const isArtist = isDeveloper || isAdmin || profile?.role === 'artist';
 
   return (

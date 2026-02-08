@@ -3,7 +3,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useAuth } from '@/hooks/useAuth';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Alert, SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Platform, SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 export default function ProfileScreen() {
   const colorScheme = useColorScheme() ?? 'light';
@@ -35,7 +35,7 @@ export default function ProfileScreen() {
       </View>
 
       <View style={styles.section}>
-        {isAdmin && (
+        {isAdmin && Platform.OS === 'web' && (
           <TouchableOpacity 
             style={[styles.menuItem, { borderBottomColor: theme.border }]}
             onPress={() => router.push('/admin')}
