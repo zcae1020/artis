@@ -3,7 +3,7 @@
  * These types match the database tables and can be used with Supabase.
  */
 
-export type UserRole = 'collector' | 'artist';
+export type UserRole = 'collector' | 'artist' | 'admin' | 'developer';
 
 export interface Profile {
   id: string; // matches auth.users.id

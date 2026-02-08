@@ -1,7 +1,6 @@
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useAuth } from '@/hooks/useAuth';
-import { supabase } from '@/lib/supabase';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Alert, SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -9,7 +8,7 @@ import { Alert, SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'r
 export default function ProfileScreen() {
   const colorScheme = useColorScheme() ?? 'light';
   const theme = Colors[colorScheme];
-  const { user, profile, isArtist, signOut, refreshProfile } = useAuth();
+  const { user, profile, isArtist, isAdmin, signOut, refreshProfile } = useAuth();
   const router = useRouter();
 
   const handleSignOut = async () => {
@@ -21,22 +20,7 @@ export default function ProfileScreen() {
     }
   };
 
-  const toggleRole = async () => {
-    // This is a MOCK helper to switch roles for testing/demo
-    const newRole = isArtist ? 'collector' : 'artist';
-    try {
-      const { error } = await supabase
-        .from('profiles')
-        .update({ role: newRole })
-        .eq('id', user?.id);
-      
-      if (error) throw error;
-      await refreshProfile();
-      Alert.alert('Role Changed', `You are now a ${newRole}.`);
-    } catch (error: any) {
-      Alert.alert('Error', 'Wait! Make sure you have a profiles table with a role column in Supabase.');
-    }
-  };
+  // toggleRole removed in favor of Admin Dashboard
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
@@ -45,14 +29,23 @@ export default function ProfileScreen() {
           <Ionicons name="person" size={40} color={theme.icon} />
         </View>
         <Text style={[styles.email, { color: theme.text }]}>{user?.email}</Text>
-        <TouchableOpacity onPress={toggleRole}>
-          <Text style={[styles.role, { color: theme.muted }]}>
-            {profile?.role === 'artist' ? 'Artist Member' : 'Collector Member'} (Tap to switch)
-          </Text>
-        </TouchableOpacity>
+        <Text style={[styles.role, { color: theme.muted }]}>
+          Role: {profile?.role ? profile.role.charAt(0).toUpperCase() + profile.role.slice(1) : 'Loading...'}
+        </Text>
       </View>
 
       <View style={styles.section}>
+        {isAdmin && (
+          <TouchableOpacity 
+            style={[styles.menuItem, { borderBottomColor: theme.border }]}
+            onPress={() => router.push('/admin')}
+          >
+            <Ionicons name="shield-checkmark-outline" size={24} color={theme.tint} />
+            <Text style={[styles.menuText, { color: theme.tint }]}>Admin Dashboard</Text>
+            <Ionicons name="chevron-forward" size={20} color={theme.muted} />
+          </TouchableOpacity>
+        )}
+
         {isArtist && (
           <TouchableOpacity 
             style={[styles.menuItem, { borderBottomColor: theme.border }]}

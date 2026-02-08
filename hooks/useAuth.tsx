@@ -9,6 +9,8 @@ interface AuthContextType {
   user: User | null;
   profile: Profile | null;
   isArtist: boolean;
+  isAdmin: boolean;
+  isDeveloper: boolean;
   loading: boolean;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -79,10 +81,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const isArtist = profile?.role === 'artist';
+  const isDeveloper = profile?.role === 'developer';
+  
+  // User requested: "Artist is unconditionally capable of being admin"
+  // User requested: "Developer role ... can do everything"
+  const isAdmin = isDeveloper || profile?.role === 'admin' || profile?.role === 'artist';
+  const isArtist = isDeveloper || isAdmin || profile?.role === 'artist';
 
   return (
-    <AuthContext.Provider value={{ session, user, profile, isArtist, loading, signOut, refreshProfile }}>
+    <AuthContext.Provider value={{ session, user, profile, isArtist, isAdmin, isDeveloper, loading, signOut, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );
