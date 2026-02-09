@@ -4,8 +4,11 @@ import { supabase } from '@/lib/supabase';
 import { Ionicons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
 import { useRouter } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+
+WebBrowser.maybeCompleteAuthSession();
 
 export default function LoginScreen() {
   const [loading, setLoading] = useState<string | null>(null);
@@ -16,15 +19,43 @@ export default function LoginScreen() {
   const handleOAuthLogin = async (provider: 'google' | 'kakao') => {
     try {
       setLoading(provider);
-      const { error } = await supabase.auth.signInWithOAuth({
+      
+      const redirectUrl = Linking.createURL('/(auth)/login');
+      
+      const { data, error } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
-          redirectTo: Linking.createURL('/'),
-          skipBrowserRedirect: false,
+          redirectTo: redirectUrl,
+          skipBrowserRedirect: true,
         },
       });
 
       if (error) throw error;
+
+      const res = await WebBrowser.openAuthSessionAsync(data.url, redirectUrl);
+
+      if (res.type === 'success') {
+        const { url } = res;
+        
+        // OAuth tokens are often in the hash fragment (#)
+        // We can use a simple regex or a URL parser to extract them
+        const getParam = (name: string) => {
+          const match = url.match(new RegExp(`[#?&]${name}=([^&]*)`));
+          return match ? match[1] : null;
+        };
+
+        const access_token = getParam('access_token');
+        const refresh_token = getParam('refresh_token');
+
+        if (access_token && refresh_token) {
+          const { error: sessionError } = await supabase.auth.setSession({
+            access_token,
+            refresh_token,
+          });
+          if (sessionError) throw sessionError;
+          router.replace('/');
+        }
+      }
     } catch (error: any) {
       Alert.alert('Login Failed', error.message);
     } finally {
