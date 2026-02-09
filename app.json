@@ -1,16 +1,17 @@
 {
   "expo": {
-    "name": "artis1",
-    "slug": "artis1",
+    "name": "artis",
+    "slug": "artis",
     "owner": "zaka121",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "artis1",
+    "scheme": "artis",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.artis.app"
     },
     "android": {
       "adaptiveIcon": {
@@ -20,7 +21,8 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.artis.app"
     },
     "web": {
       "output": "static",
