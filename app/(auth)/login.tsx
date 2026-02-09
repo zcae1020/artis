@@ -2,64 +2,38 @@ import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { supabase } from '@/lib/supabase';
 import { Ionicons } from '@expo/vector-icons';
+import * as Linking from 'expo-linking';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 export default function LoginScreen() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState<string | null>(null);
   const router = useRouter();
   const colorScheme = useColorScheme() ?? 'light';
   const theme = Colors[colorScheme];
 
-  const handleSignIn = async () => {
-    if (!email || !password) {
-      Alert.alert('Error', 'Please fill in all fields');
-      return;
-    }
+  const handleOAuthLogin = async (provider: 'google' | 'kakao') => {
+    try {
+      setLoading(provider);
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo: Linking.createURL('/'),
+          skipBrowserRedirect: false,
+        },
+      });
 
-    setLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-
-    if (error) {
+      if (error) throw error;
+    } catch (error: any) {
       Alert.alert('Login Failed', error.message);
-    } else {
-      router.replace('/');
+    } finally {
+      setLoading(null);
     }
-    setLoading(false);
-  };
-
-  const handleSignUp = async () => {
-    if (!email || !password) {
-      Alert.alert('Error', 'Please fill in all fields');
-      return;
-    }
-
-    setLoading(true);
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-    });
-
-    if (error) {
-      Alert.alert('Sign Up Failed', error.message);
-    } else {
-      Alert.alert('Success', 'Check your email for confirmation!');
-    }
-    setLoading(true); // Keep loading while they wait for email? No, stop it.
-    setLoading(false);
   };
 
   return (
-    <KeyboardAvoidingView 
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={[styles.container, { backgroundColor: theme.background }]}
-    >
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={styles.content}>
         <View style={styles.header}>
           <Ionicons name="brush-outline" size={60} color={theme.tint} />
@@ -67,54 +41,39 @@ export default function LoginScreen() {
           <Text style={[styles.subtitle, { color: theme.muted }]}>Premium Art Brokerage Platform</Text>
         </View>
 
-        <View style={styles.form}>
-          <View style={[styles.inputContainer, { backgroundColor: theme.secondary, borderColor: theme.border }]}>
-            <Ionicons name="mail-outline" size={20} color={theme.icon} style={styles.inputIcon} />
-            <TextInput
-              style={[styles.input, { color: theme.text }]}
-              placeholder="Email"
-              placeholderTextColor={theme.muted}
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              keyboardType="email-address"
-            />
-          </View>
-
-          <View style={[styles.inputContainer, { backgroundColor: theme.secondary, borderColor: theme.border }]}>
-            <Ionicons name="lock-closed-outline" size={20} color={theme.icon} style={styles.inputIcon} />
-            <TextInput
-              style={[styles.input, { color: theme.text }]}
-              placeholder="Password"
-              placeholderTextColor={theme.muted}
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-            />
-          </View>
-
+        <View style={styles.buttonContainer}>
           <TouchableOpacity 
-            style={[styles.signInButton, { backgroundColor: theme.tint }]} 
-            onPress={handleSignIn}
-            disabled={loading}
+            style={[styles.oauthButton, { backgroundColor: '#FEE500' }]} 
+            onPress={() => handleOAuthLogin('kakao')}
+            disabled={!!loading}
           >
-            {loading ? (
-              <ActivityIndicator color={theme.background} />
+            {loading === 'kakao' ? (
+              <ActivityIndicator color="#3C1E1E" />
             ) : (
-              <Text style={[styles.signInButtonText, { color: theme.background }]}>Sign In</Text>
+              <>
+                <Ionicons name="chatbubble" size={20} color="#3C1E1E" style={styles.buttonIcon} />
+                <Text style={[styles.oauthButtonText, { color: '#3C1E1E' }]}>Continue with Kakao</Text>
+              </>
             )}
           </TouchableOpacity>
 
           <TouchableOpacity 
-            style={[styles.signUpButton, { borderColor: theme.border }]} 
-            onPress={handleSignUp}
-            disabled={loading}
+            style={[styles.oauthButton, { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#DDDDDD' }]} 
+            onPress={() => handleOAuthLogin('google')}
+            disabled={!!loading}
           >
-            <Text style={[styles.signUpButtonText, { color: theme.text }]}>Create Account</Text>
+            {loading === 'google' ? (
+              <ActivityIndicator color="#000000" />
+            ) : (
+              <>
+                <Ionicons name="logo-google" size={20} color="#EA4335" style={styles.buttonIcon} />
+                <Text style={[styles.oauthButtonText, { color: '#000000' }]}>Continue with Google</Text>
+              </>
+            )}
           </TouchableOpacity>
         </View>
       </View>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -145,43 +104,26 @@ const styles = StyleSheet.create({
   form: {
     width: '100%',
   },
-  inputContainer: {
+  buttonContainer: {
+    width: '100%',
+    gap: 12,
+  },
+  oauthButton: {
+    height: 56,
+    borderRadius: 16,
     flexDirection: 'row',
-    alignItems: 'center',
-    height: 56,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginBottom: 16,
-    paddingHorizontal: 16,
-  },
-  inputIcon: {
-    marginRight: 12,
-  },
-  input: {
-    flex: 1,
-    fontSize: 16,
-    fontWeight: '500',
-  },
-  signInButton: {
-    height: 56,
-    borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
   },
-  signInButtonText: {
-    fontSize: 16,
-    fontWeight: '700',
+  buttonIcon: {
+    marginRight: 10,
   },
-  signUpButton: {
-    height: 56,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 12,
-    borderWidth: 1,
-  },
-  signUpButtonText: {
+  oauthButtonText: {
     fontSize: 16,
     fontWeight: '600',
   },
