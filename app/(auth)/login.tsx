@@ -2,7 +2,7 @@ import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { supabase } from '@/lib/supabase';
 import { Ionicons } from '@expo/vector-icons';
-import * as Linking from 'expo-linking';
+import * as AuthSession from 'expo-auth-session';
 import { useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
@@ -20,7 +20,8 @@ export default function LoginScreen() {
     try {
       setLoading(provider);
       
-      const redirectUrl = Linking.createURL('/(auth)/login');
+      const redirectUrl = AuthSession.makeRedirectUri();
+      
       
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider,
@@ -37,26 +38,43 @@ export default function LoginScreen() {
       if (res.type === 'success') {
         const { url } = res;
         
-        // OAuth tokens are often in the hash fragment (#)
-        // We can use a simple regex or a URL parser to extract them
-        const getParam = (name: string) => {
-          const match = url.match(new RegExp(`[#?&]${name}=([^&]*)`));
-          return match ? match[1] : null;
+        // 더 강력한 토큰 추출 (해시와 쿼리 모두 대응)
+        const extractParams = (urlStr: string) => {
+          const params: Record<string, string> = {};
+          // # 뒤의 값들과 ? 뒤의 값들을 모두 추출
+          const regex = /[#?&]([^=#?&]+)=([^&#?]*)/g;
+          let match;
+          while ((match = regex.exec(urlStr)) !== null) {
+            params[match[1]] = decodeURIComponent(match[2]);
+          }
+          return params;
         };
 
-        const access_token = getParam('access_token');
-        const refresh_token = getParam('refresh_token');
+        const params = extractParams(url);
+        const access_token = params.access_token;
+        const refresh_token = params.refresh_token;
+
+
 
         if (access_token && refresh_token) {
           const { error: sessionError } = await supabase.auth.setSession({
             access_token,
             refresh_token,
           });
-          if (sessionError) throw sessionError;
+          
+          if (sessionError) {
+            console.error('Session Error:', sessionError.message);
+            throw sessionError;
+          }
+          
           router.replace('/');
+        } else {
+
+          Alert.alert('Login Error', 'Failed to get authentication tokens from the server.');
         }
       }
     } catch (error: any) {
+      console.error('Full Login Error:', error);
       Alert.alert('Login Failed', error.message);
     } finally {
       setLoading(null);

@@ -2,6 +2,7 @@
   "expo": {
     "name": "artis1",
     "slug": "artis1",
+    "owner": "zaka121",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -43,6 +44,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "3839ba09-0f81-4f81-99d5-570795c0ac2e"
+      }
     }
   }
 }
