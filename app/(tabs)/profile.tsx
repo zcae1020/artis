@@ -3,12 +3,12 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useAuth } from '@/hooks/useAuth';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Alert, Platform, SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 export default function ProfileScreen() {
   const colorScheme = useColorScheme() ?? 'light';
   const theme = Colors[colorScheme];
-  const { user, profile, isArtist, isAdmin, signOut, refreshProfile } = useAuth();
+  const { user, profile, signOut } = useAuth();
   const router = useRouter();
 
   const handleSignOut = async () => {
@@ -35,27 +35,6 @@ export default function ProfileScreen() {
       </View>
 
       <View style={styles.section}>
-        {isAdmin && Platform.OS === 'web' && (
-          <TouchableOpacity 
-            style={[styles.menuItem, { borderBottomColor: theme.border }]}
-            onPress={() => router.push('/admin')}
-          >
-            <Ionicons name="shield-checkmark-outline" size={24} color={theme.tint} />
-            <Text style={[styles.menuText, { color: theme.tint }]}>Admin Dashboard</Text>
-            <Ionicons name="chevron-forward" size={20} color={theme.muted} />
-          </TouchableOpacity>
-        )}
-
-        {isArtist && (
-          <TouchableOpacity 
-            style={[styles.menuItem, { borderBottomColor: theme.border }]}
-            onPress={() => router.push('/artist/upload')}
-          >
-            <Ionicons name="cloud-upload-outline" size={24} color={theme.tint} />
-            <Text style={[styles.menuText, { color: theme.tint }]}>Upload Artwork</Text>
-            <Ionicons name="chevron-forward" size={20} color={theme.muted} />
-          </TouchableOpacity>
-        )}
 
         <TouchableOpacity style={[styles.menuItem, { borderBottomColor: theme.border }]}>
           <Ionicons name="heart-outline" size={24} color={theme.text} />
