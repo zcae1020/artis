@@ -1,22 +1,23 @@
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useAuth } from '@/hooks/useAuth';
+import { supabase } from '@/lib/supabase';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
-    ActivityIndicator,
-    Alert,
-    Image,
-    Platform,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
-    useWindowDimensions,
+  ActivityIndicator,
+  Alert,
+  Image,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -38,7 +39,7 @@ export default function ArtistUploadScreen() {
 
   const pickImage = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ['images'], // Use array of strings as per new API
       allowsEditing: true,
       aspect: [4, 3],
       quality: 1,
@@ -57,27 +58,73 @@ export default function ArtistUploadScreen() {
 
     setUploading(true);
     try {
-      // 1. Upload image to Supabase Storage (simplified for example)
-      // In a real app, you'd need a bucket called 'products'
+      if (!user?.id) {
+        throw new Error('User session not found. Please log in again.');
+      }
+      
+      console.log('Starting upload for:', image);
+      
+      // 1. Prepare image file for upload
       const fileName = `${user?.id}/${Date.now()}.jpg`;
-      
-      // Note: Supabase image upload logic would stay here
-      // For now, we'll simulate the success
-      console.log('Uploading...', { title, price, fileName });
-      
-      // 2. Insert record into Products table
-      // const { error } = await supabase.from('products').insert({
-      //   title,
-      //   description,
-      //   price: parseFloat(price),
-      //   image_url: publicUrl,
-      //   artist_id: user?.id
-      // });
+      let fileData: any;
+
+      if (Platform.OS === 'web') {
+        const response = await fetch(image);
+        fileData = await response.blob();
+      } else {
+        // Mobile: use arrayBuffer() which is often more stable for supabase-js on RN
+        const response = await fetch(image);
+        fileData = await response.arrayBuffer();
+      }
+
+      console.log('Uploading to bucket: products, path:', fileName);
+
+      // 2. Upload image to Supabase Storage
+      const { data: uploadData, error: uploadError } = await supabase.storage
+        .from('products')
+        .upload(fileName, fileData, {
+          contentType: 'image/jpeg',
+          cacheControl: '3600',
+          upsert: false,
+        });
+
+      if (uploadError) {
+        console.error('Supabase upload error detail:', JSON.stringify(uploadError, null, 2));
+        throw new Error(`Upload failed: ${uploadError.message}`);
+      }
+
+      // 3. Get public URL
+      const { data: { publicUrl } } = supabase.storage
+        .from('products')
+        .getPublicUrl(fileName);
+
+      // 4. Insert record into Products table
+      const { error: dbError } = await supabase.from('products').insert({
+        title,
+        description: description || null,
+        price: parseFloat(price),
+        image_url: publicUrl,
+        artist_id: user?.id,
+      });
+
+      if (dbError) {
+        // If database insert fails, try to clean up the uploaded image
+        await supabase.storage.from('products').remove([fileName]);
+        throw new Error(`Database error: ${dbError.message}`);
+      }
 
       Alert.alert('Success', 'Your artwork has been uploaded!');
+      
+      // Reset form
+      setTitle('');
+      setDescription('');
+      setPrice('');
+      setImage(null);
+      
       router.back();
     } catch (error: any) {
-      Alert.alert('Error', error.message);
+      console.error('Upload error:', error);
+      Alert.alert('Error', error.message || 'Failed to upload artwork. Please try again.');
     } finally {
       setUploading(false);
     }

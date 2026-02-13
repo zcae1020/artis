@@ -10,16 +10,9 @@ export interface Profile {
   full_name: string | null;
   avatar_url: string | null;
   role: UserRole;
-  updated_at: string;
-}
-
-export interface Artist {
-  id: string;
-  name: string;
   bio: string | null;
-  profile_image_url: string | null;
   instagram_url: string | null;
-  created_at: string;
+  updated_at: string;
 }
 
 export interface Product {
@@ -28,10 +21,10 @@ export interface Product {
   description: string | null;
   price: number;
   image_url: string;
-  artist_id: string;
+  artist_id: string; // references profiles.id
   created_at: string;
   // Join data
-  artist?: Artist;
+  artist_profile?: Profile;
 }
 
 export interface Order {
