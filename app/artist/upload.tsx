@@ -4,8 +4,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/lib/supabase';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -27,12 +27,43 @@ export default function ArtistUploadScreen() {
   const theme = Colors[colorScheme];
   const { user, isArtist } = useAuth();
   const router = useRouter();
+  const { edit: editId } = useLocalSearchParams<{ edit?: string }>();
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
   const [image, setImage] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(!!editId);
+
+  useEffect(() => {
+    if (editId) {
+      fetchProductForEdit();
+    }
+  }, [editId]);
+
+  const fetchProductForEdit = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('products')
+        .select('*')
+        .eq('id', editId)
+        .single();
+
+      if (error) throw error;
+      if (data) {
+        setTitle(data.title);
+        setDescription(data.description || '');
+        setPrice(data.price.toString());
+        setImage(data.image_url);
+      }
+    } catch (error: any) {
+      Alert.alert('Error', 'Failed to load artwork details: ' + error.message);
+      router.back();
+    } finally {
+      setInitialLoading(false);
+    }
+  };
 
   // Web optimization: show sidebar-like layout on wide screens
   const isWebLarge = Platform.OS === 'web' && width > 768;
@@ -56,79 +87,90 @@ export default function ArtistUploadScreen() {
       return;
     }
 
-    setUploading(true);
-    try {
-      if (!user?.id) {
-        throw new Error('User session not found. Please log in again.');
+      setUploading(true);
+      try {
+        if (!user?.id) {
+          throw new Error('User session not found. Please log in again.');
+        }
+
+        let finalImageUrl = image;
+
+        // Only upload if it's a new local image (not a URL)
+        if (image && !image.startsWith('http')) {
+          console.log('Starting upload for new image:', image);
+          
+          const fileName = `${user?.id}/${Date.now()}.jpg`;
+          let fileData: any;
+
+          if (Platform.OS === 'web') {
+            const response = await fetch(image);
+            fileData = await response.blob();
+          } else {
+            const response = await fetch(image);
+            fileData = await response.arrayBuffer();
+          }
+
+          const { data: uploadData, error: uploadError } = await supabase.storage
+            .from('products')
+            .upload(fileName, fileData, {
+              contentType: 'image/jpeg',
+              cacheControl: '3600',
+              upsert: false,
+            });
+
+          if (uploadError) throw new Error(`Upload failed: ${uploadError.message}`);
+
+          const { data: { publicUrl } } = supabase.storage
+            .from('products')
+            .getPublicUrl(fileName);
+          
+          finalImageUrl = publicUrl;
+        }
+
+        if (editId) {
+          // Update existing
+          const { error: dbError } = await supabase
+            .from('products')
+            .update({
+              title,
+              description: description || null,
+              price: parseFloat(price),
+              image_url: finalImageUrl,
+            })
+            .eq('id', editId);
+
+          if (dbError) throw new Error(`Update error: ${dbError.message}`);
+          Alert.alert('Success', 'Your artwork has been updated!');
+        } else {
+          // Insert new
+          const { error: dbError } = await supabase.from('products').insert({
+            title,
+            description: description || null,
+            price: parseFloat(price),
+            image_url: finalImageUrl,
+            artist_id: user?.id,
+          });
+
+          if (dbError) throw new Error(`Database error: ${dbError.message}`);
+          Alert.alert('Success', 'Your artwork has been published!');
+        }
+        
+        router.back();
+      } catch (error: any) {
+        console.error('Upload error:', error);
+        Alert.alert('Error', error.message || 'Failed to save artwork. Please try again.');
+      } finally {
+        setUploading(false);
       }
-      
-      console.log('Starting upload for:', image);
-      
-      // 1. Prepare image file for upload
-      const fileName = `${user?.id}/${Date.now()}.jpg`;
-      let fileData: any;
-
-      if (Platform.OS === 'web') {
-        const response = await fetch(image);
-        fileData = await response.blob();
-      } else {
-        // Mobile: use arrayBuffer() which is often more stable for supabase-js on RN
-        const response = await fetch(image);
-        fileData = await response.arrayBuffer();
-      }
-
-      console.log('Uploading to bucket: products, path:', fileName);
-
-      // 2. Upload image to Supabase Storage
-      const { data: uploadData, error: uploadError } = await supabase.storage
-        .from('products')
-        .upload(fileName, fileData, {
-          contentType: 'image/jpeg',
-          cacheControl: '3600',
-          upsert: false,
-        });
-
-      if (uploadError) {
-        console.error('Supabase upload error detail:', JSON.stringify(uploadError, null, 2));
-        throw new Error(`Upload failed: ${uploadError.message}`);
-      }
-
-      // 3. Get public URL
-      const { data: { publicUrl } } = supabase.storage
-        .from('products')
-        .getPublicUrl(fileName);
-
-      // 4. Insert record into Products table
-      const { error: dbError } = await supabase.from('products').insert({
-        title,
-        description: description || null,
-        price: parseFloat(price),
-        image_url: publicUrl,
-        artist_id: user?.id,
-      });
-
-      if (dbError) {
-        // If database insert fails, try to clean up the uploaded image
-        await supabase.storage.from('products').remove([fileName]);
-        throw new Error(`Database error: ${dbError.message}`);
-      }
-
-      Alert.alert('Success', 'Your artwork has been uploaded!');
-      
-      // Reset form
-      setTitle('');
-      setDescription('');
-      setPrice('');
-      setImage(null);
-      
-      router.back();
-    } catch (error: any) {
-      console.error('Upload error:', error);
-      Alert.alert('Error', error.message || 'Failed to upload artwork. Please try again.');
-    } finally {
-      setUploading(false);
-    }
   };
+
+  if (initialLoading) {
+    return (
+      <View style={[styles.center, { backgroundColor: theme.background }]}>
+        <ActivityIndicator size="large" color={theme.tint} />
+      </View>
+    );
+  }
 
   if (!isArtist) {
     return (
@@ -147,7 +189,9 @@ export default function ArtistUploadScreen() {
         <TouchableOpacity onPress={() => router.back()}>
           <Ionicons name="close" size={28} color={theme.text} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: theme.text }]}>Artist Dashboard</Text>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>
+          {editId ? 'Edit Artwork' : 'Upload Artwork'}
+        </Text>
         <View style={{ width: 28 }} />
       </View>
 
@@ -224,7 +268,9 @@ export default function ArtistUploadScreen() {
             {uploading ? (
               <ActivityIndicator color={theme.background} />
             ) : (
-              <Text style={[styles.submitButtonText, { color: theme.background }]}>Publish Artwork</Text>
+              <Text style={[styles.submitButtonText, { color: theme.background }]}>
+                {editId ? 'Update Artwork' : 'Publish Artwork'}
+              </Text>
             )}
           </TouchableOpacity>
         </View>

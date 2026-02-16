@@ -57,7 +57,7 @@ export default function TabLayout() {
             )}
             {isArtist && (
               <TouchableOpacity
-                onPress={() => router.push('/artist/upload')}
+                onPress={() => router.push('/artist')}
                 style={{
                   borderWidth: 1,
                   borderColor: theme.text,
