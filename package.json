@@ -4,11 +4,14 @@
   "version": "1.0.0",
   "scripts": {
     "start": "expo start",
-    "reset-project": "node ./scripts/reset-project.js",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "build:android:local": "eas build --platform android --local",
+    "build:android:apk": "eas build --platform android --local --profile preview",
+    "build:android:dev": "eas build --platform android --local --profile development",
+    "build:ios:local": "eas build --platform ios --local"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
@@ -47,6 +50,7 @@
     "@types/react": "~19.1.0",
     "eslint": "^9.25.0",
     "eslint-config-expo": "~10.0.0",
+    "expo-dev-client": "~6.0.20",
     "typescript": "~5.9.2"
   },
   "private": true
