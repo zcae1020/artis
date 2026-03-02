@@ -5,25 +5,26 @@ import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/lib/supabase';
 import { Product } from '@/lib/types';
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
-  ActivityIndicator,
-  FlatList,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-  useWindowDimensions
+    ActivityIndicator,
+    FlatList,
+    RefreshControl,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
+    useWindowDimensions
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function GalleryScreen() {
   const colorScheme = useColorScheme() ?? 'light';
   const theme = Colors[colorScheme];
-  const { user } = useAuth();
-  const { width } = useWindowDimensions();
+   const { user } = useAuth();
+   const { width } = useWindowDimensions();
+   const router = useRouter();
 
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -111,7 +112,7 @@ export default function GalleryScreen() {
         renderItem={({ item }) => (
           <ProductCard
             product={item}
-            onPress={(p) => console.log('Product pressed:', p.title)}
+            onPress={(p) => router.push(`/product/${p.id}`)}
           />
         )}
         numColumns={numColumns}

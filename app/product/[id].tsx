@@ -1,0 +1,257 @@
+import { Colors } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
+import { supabase } from '@/lib/supabase';
+import { Product } from '@/lib/types';
+import { Ionicons } from '@expo/vector-icons';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import {
+    ActivityIndicator,
+    Image,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
+    useWindowDimensions
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+export default function ProductDetailScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
+  const colorScheme = useColorScheme() ?? 'light';
+  const theme = Colors[colorScheme];
+  const { width } = useWindowDimensions();
+
+  const [product, setProduct] = useState<Product | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (id) {
+      fetchProductDetail();
+    }
+  }, [id]);
+
+  const fetchProductDetail = async () => {
+    setLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('products')
+        .select(`
+          *,
+          artist_profile:profiles(*)
+        `)
+        .eq('id', id)
+        .single();
+
+      if (error) throw error;
+      setProduct(data);
+    } catch (error) {
+      console.error('Error fetching product detail:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <View style={[styles.center, { backgroundColor: theme.background }]}>
+        <ActivityIndicator size="large" color={theme.tint} />
+      </View>
+    );
+  }
+
+  if (!product) {
+    return (
+      <View style={[styles.center, { backgroundColor: theme.background }]}>
+        <Text style={{ color: theme.text }}>Product not found.</Text>
+      </View>
+    );
+  }
+
+  return (
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['bottom']}>
+      <ScrollView contentContainerStyle={styles.scrollContent} bounces={false}>
+        {/* Header with back button */}
+        <View style={styles.header}>
+          <TouchableOpacity 
+            style={[styles.backButton, { backgroundColor: 'rgba(255,255,255,0.9)' }]}
+            onPress={() => router.back()}
+          >
+            <Ionicons name="chevron-back" size={24} color="#000" />
+          </TouchableOpacity>
+        </View>
+
+        {/* Product Image */}
+        <View style={[styles.imageContainer, { width }]}>
+          <Image 
+            source={{ uri: product.image_url }} 
+            style={styles.image}
+            resizeMode="cover"
+          />
+        </View>
+
+        {/* Product Info */}
+        <View style={styles.infoSection}>
+          <View style={styles.artistRow}>
+             {product.artist_profile?.avatar_url ? (
+               <Image source={{ uri: product.artist_profile.avatar_url }} style={styles.artistAvatar} />
+             ) : (
+               <View style={[styles.artistAvatar, { backgroundColor: theme.secondary, justifyContent: 'center', alignItems: 'center' }]}>
+                 <Ionicons name="person" size={16} color={theme.muted} />
+               </View>
+             )}
+             <Text style={[styles.artistName, { color: theme.muted }]}>
+               {product.artist_profile?.full_name || 'Anonymous Artist'}
+             </Text>
+          </View>
+
+          <Text style={[styles.title, { color: theme.text }]}>{product.title}</Text>
+          <Text style={[styles.price, { color: theme.tint }]}>₩ {product.price.toLocaleString()}</Text>
+          
+          <View style={[styles.divider, { backgroundColor: theme.border }]} />
+          
+          <Text style={[styles.descriptionTitle, { color: theme.text }]}>About this artwork</Text>
+          <Text style={[styles.description, { color: theme.muted }]}>
+            {product.description || 'No description available for this piece.'}
+          </Text>
+        </View>
+      </ScrollView>
+
+      {/* Fixed bottom Purchase Bar */}
+      <View style={[styles.purchaseBar, { backgroundColor: theme.background, borderTopColor: theme.border }]}>
+        <View style={styles.priceContainer}>
+           <Text style={[styles.priceLabel, { color: theme.muted }]}>Total Price</Text>
+           <Text style={[styles.bottomPrice, { color: theme.text }]}>₩ {product.price.toLocaleString()}</Text>
+        </View>
+        <TouchableOpacity 
+          style={[styles.buyButton, { backgroundColor: theme.tint }]}
+          onPress={() => router.push(`/purchase/${product.id}`)}
+        >
+          <Text style={[styles.buyButtonText, { color: '#FFF' }]}>Purchase Now</Text>
+        </TouchableOpacity>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  center: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  scrollContent: {
+    paddingBottom: 100,
+  },
+  header: {
+    position: 'absolute',
+    top: 50,
+    left: 20,
+    zIndex: 10,
+  },
+  backButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  imageContainer: {
+    height: 450,
+  },
+  image: {
+    width: '100%',
+    height: '100%',
+  },
+  infoSection: {
+    padding: 24,
+  },
+  artistRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  artistAvatar: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    marginRight: 10,
+  },
+  artistName: {
+    fontSize: 16,
+    fontWeight: '500',
+  },
+  title: {
+    fontSize: 32,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+    marginBottom: 8,
+  },
+  price: {
+    fontSize: 24,
+    fontWeight: '700',
+    marginBottom: 24,
+  },
+  divider: {
+    height: 1,
+    width: '100%',
+    marginBottom: 24,
+  },
+  descriptionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    marginBottom: 12,
+  },
+  description: {
+    fontSize: 16,
+    lineHeight: 24,
+  },
+  purchaseBar: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 100,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 24,
+    paddingBottom: 20,
+    borderTopWidth: 1,
+  },
+  priceContainer: {
+    flex: 1,
+  },
+  priceLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+  },
+  bottomPrice: {
+    fontSize: 20,
+    fontWeight: '800',
+  },
+  buyButton: {
+    backgroundColor: '#000',
+    paddingHorizontal: 32,
+    height: 56,
+    borderRadius: 28,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 16,
+  },
+  buyButtonText: {
+    fontSize: 18,
+    fontWeight: '700',
+  },
+});
