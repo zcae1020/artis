@@ -42,6 +42,8 @@ function RootLayoutNav() {
         <Stack.Screen name="artist/upload" options={{ headerShown: false }} />
         <Stack.Screen name="product/[id]" options={{ presentation: 'card' }} />
         <Stack.Screen name="purchase/[id]" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="payment/index" options={{ presentation: 'modal', headerShown: true, headerTitle: 'Payment' }} />
+        <Stack.Screen name="purchase/callback" options={{ presentation: 'card', headerShown: false }} />
       </Stack>
       <StatusBar style="auto" />
     </ThemeProvider>

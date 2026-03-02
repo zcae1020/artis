@@ -61,61 +61,40 @@ export default function PurchaseScreen() {
     }
   };
 
-  const handlePurchase = async () => {
-    if (!name || !phone || !address) {
+  const handlePayment = async () => {
+    if (!name || !phone || !address || !product) {
       Alert.alert('Missing Information', 'Please fill in all delivery details.');
       return;
     }
 
-    setPurchaseLoading(true);
-    
-    // In a real app, you would integrate a Payment Gateway (PG) here.
-    // Examples: Portone (I'mport), Toss Payments, KakaoPay, etc.
-    // For now, we simulate a successful payment after a short delay.
-    
-    try {
-      // Mock delay for payment processing
-      await new Promise(resolve => setTimeout(resolve, 2000));
-
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error('User not authenticated');
-
-      // 1. Create Order
-      const { data: order, error: orderError } = await supabase
-        .from('orders')
-        .insert({
-          user_id: user.id,
-          total_amount: product?.price || 0,
-          status: 'completed',
-        })
-        .select()
-        .single();
-
-      if (orderError) throw orderError;
-
-      // 2. Create Order Item
-      const { error: itemError } = await supabase
-        .from('order_items')
-        .insert({
-          order_id: order.id,
-          product_id: product?.id,
-          quantity: 1,
-          price_at_purchase: product?.price || 0,
-        });
-
-      if (itemError) throw itemError;
-
-      Alert.alert(
-        'Payment Successful',
-        'Your artwork purchase has been completed. The artist will be notified.',
-        [{ text: 'Great', onPress: () => router.replace('/') }]
-      );
-    } catch (error: any) {
-      console.error('Purchase Error:', error);
-      Alert.alert('Purchase Failed', error.message || 'An unexpected error occurred.');
-    } finally {
-      setPurchaseLoading(false);
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      Alert.alert('Authentication Required', 'Please log in to continue.');
+      return;
     }
+
+    // Prepare Portone Payment Data
+    const merchant_uid = `mid_${Date.now()}`;
+    const pg = paymentMethod === 'kakao' ? 'kakaopay' : 'html5_inicis';
+    const pay_method = paymentMethod === 'transfer' ? 'trans' : 'card';
+
+    router.push({
+      pathname: '/payment',
+      params: {
+        pg,
+        pay_method,
+        name: product.title,
+        amount: product.price.toString(),
+        merchant_uid,
+        buyer_name: name,
+        buyer_tel: phone,
+        buyer_email: user.email || '',
+        buyer_addr: `${address} ${detailAddress}`,
+        buyer_postcode: '', // Not collected currently
+        app_scheme: 'artis',
+        product_id: product.id,
+      }
+    });
   };
 
   if (loading) {
@@ -243,7 +222,7 @@ export default function PurchaseScreen() {
         <View style={styles.footer}>
           <TouchableOpacity 
             style={[styles.payButton, { backgroundColor: theme.tint, opacity: purchaseLoading ? 0.7 : 1 }]}
-            onPress={handlePurchase}
+            onPress={handlePayment}
             disabled={purchaseLoading}
           >
             {purchaseLoading ? (

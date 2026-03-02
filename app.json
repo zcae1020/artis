@@ -11,7 +11,48 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.artis.app"
+      "bundleIdentifier": "com.artis.app",
+      "infoPlist": {
+        "LSApplicationQueriesSchemes": [
+          "kakaotalk",
+          "kakaopay",
+          "kakaotertiary",
+          "naversearchthirdlogin",
+          "naversearchapp",
+          "itms-apps",
+          "supertoss",
+          "ispmobile",
+          "shinhan-sr-ansimclick",
+          "smshinhanansimclick",
+          "kb-acp",
+          "mpocket.online.ansimclick",
+          "ansimclickscard",
+          "ansimclickipcollect",
+          "vguardstart",
+          "samsungpay",
+          "scardcertiapp",
+          "lottesmartpay",
+          "lotteappcard",
+          "cloudpay",
+          "nhappcardansimclick",
+          "nonghyupansimclick",
+          "citispay",
+          "citicardapppay",
+          "citimobileapp",
+          "kftc-bankpay",
+          "bankwallet",
+          "ktauthexp",
+          "uplusauth",
+          "sktauthexp",
+          "payco",
+          "hanawalletansimclick",
+          "wooripay",
+          "woorimembers",
+          "com.wooricard.wpay",
+          "hanamopay",
+          "hanapay"
+        ]
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -22,7 +63,16 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.artis.app"
+      "package": "com.artis.app",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "data": {
+            "scheme": "artis"
+          },
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
     },
     "web": {
       "output": "static",
