@@ -3,20 +3,20 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { supabase } from '@/lib/supabase';
 import { Product } from '@/lib/types';
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
-    ActivityIndicator,
-    Alert,
-    Image,
-    KeyboardAvoidingView,
-    Platform,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View
+  ActivityIndicator,
+  Alert,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -29,13 +29,23 @@ export default function PurchaseScreen() {
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
   const [purchaseLoading, setPurchaseLoading] = useState(false);
+  const [savedAddresses, setSavedAddresses] = useState<any[]>([]);
 
   // Form states
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [detailAddress, setDetailAddress] = useState('');
+  const [zipCode, setZipCode] = useState(''); // Added zip code state
   const [paymentMethod, setPaymentMethod] = useState<'card' | 'transfer' | 'kakao'>('card');
+
+  useFocusEffect(
+    useCallback(() => {
+      if (id) {
+        fetchSavedAddresses();
+      }
+    }, [id])
+  );
 
   useEffect(() => {
     if (id) {
@@ -57,8 +67,45 @@ export default function PurchaseScreen() {
     } catch (error) {
       console.error('Error fetching product:', error);
     } finally {
+      if (!id) setLoading(false); // Only stop loading if we don't need address
+    }
+  };
+
+  const fetchSavedAddresses = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { data, error } = await supabase
+        .from('shipping_addresses')
+        .select('*')
+        .order('is_default', { ascending: false });
+
+      if (error) throw error;
+      setSavedAddresses(data || []);
+
+      // Pre-fill with default address if available
+      if (data && data.length > 0) {
+        const defaultAddr = data[0];
+        setName(defaultAddr.recipient_name);
+        setPhone(defaultAddr.phone_number);
+        setAddress(defaultAddr.address);
+        setDetailAddress(defaultAddr.detail_address);
+        setZipCode(defaultAddr.zip_code);
+      }
+    } catch (error) {
+      console.error('Error fetching addresses:', error);
+    } finally {
       setLoading(false);
     }
+  };
+
+  const selectAddress = (addr: any) => {
+    setName(addr.recipient_name);
+    setPhone(addr.phone_number);
+    setAddress(addr.address);
+    setDetailAddress(addr.detail_address);
+    setZipCode(addr.zip_code);
   };
 
   const handlePayment = async () => {
@@ -90,7 +137,7 @@ export default function PurchaseScreen() {
         buyer_tel: phone,
         buyer_email: user.email || '',
         buyer_addr: `${address} ${detailAddress}`,
-        buyer_postcode: '', // Not collected currently
+        buyer_postcode: zipCode,
         app_scheme: 'artis',
         product_id: product.id,
       }
@@ -140,6 +187,27 @@ export default function PurchaseScreen() {
 
           {/* Delivery Information */}
           <Section title="Delivery Details" theme={theme}>
+            {savedAddresses.length > 0 && (
+              <View style={styles.addressSelector}>
+                <Text style={[styles.selectorLabel, { color: theme.muted }]}>Choose Saved Address</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.savedScroll}>
+                  {savedAddresses.map((addr) => (
+                    <TouchableOpacity 
+                      key={addr.id} 
+                      style={[
+                        styles.addrMiniCard, 
+                        { backgroundColor: theme.secondary, borderColor: address === addr.address ? theme.tint : theme.border }
+                      ]}
+                      onPress={() => selectAddress(addr)}
+                    >
+                      <Text style={[styles.miniAddrName, { color: theme.text }]} numberOfLines={1}>{addr.address_name}</Text>
+                      <Text style={[styles.miniRecipient, { color: theme.muted }]} numberOfLines={1}>{addr.recipient_name}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </View>
+            )}
+
             <CustomInput 
               label="Recipient Name" 
               placeholder="Enter full name" 
@@ -153,6 +221,14 @@ export default function PurchaseScreen() {
               keyboardType="phone-pad"
               value={phone} 
               onChangeText={setPhone} 
+              theme={theme} 
+            />
+            <CustomInput 
+              label="Zip Code" 
+              placeholder="00000" 
+              keyboardType="numeric"
+              value={zipCode} 
+              onChangeText={setZipCode} 
               theme={theme} 
             />
             <CustomInput 
@@ -404,5 +480,31 @@ const styles = StyleSheet.create({
     color: '#FFF',
     fontSize: 18,
     fontWeight: '800',
+  },
+  addressSelector: {
+    marginBottom: 24,
+  },
+  selectorLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    marginBottom: 12,
+  },
+  savedScroll: {
+    gap: 12,
+    paddingRight: 20,
+  },
+  addrMiniCard: {
+    width: 140,
+    padding: 12,
+    borderRadius: 16,
+    borderWidth: 2,
+  },
+  miniAddrName: {
+    fontSize: 14,
+    fontWeight: '700',
+    marginBottom: 2,
+  },
+  miniRecipient: {
+    fontSize: 12,
   },
 });

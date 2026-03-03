@@ -44,3 +44,16 @@ export interface OrderItem {
   quantity: number;
   price_at_purchase: number;
 }
+
+export interface ShippingAddress {
+  id: string;
+  user_id: string;
+  address_name: string;
+  recipient_name: string;
+  phone_number: string;
+  zip_code: string;
+  address: string;
+  detail_address: string;
+  is_default: boolean;
+  created_at: string;
+}
