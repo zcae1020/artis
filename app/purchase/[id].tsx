@@ -226,9 +226,9 @@ export default function PurchaseScreen() {
             disabled={purchaseLoading}
           >
             {purchaseLoading ? (
-              <ActivityIndicator color="#FFF" />
+              <ActivityIndicator color={theme.background} />
             ) : (
-              <Text style={styles.payButtonText}>Pay ₩ {product.price.toLocaleString()}</Text>
+              <Text style={[styles.payButtonText, { color: theme.background }]}>Pay ₩ {product.price.toLocaleString()}</Text>
             )}
           </TouchableOpacity>
         </View>

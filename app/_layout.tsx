@@ -1,5 +1,7 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { Stack, useRootNavigationState, useRouter, useSegments } from 'expo-router';
+import * as Linking from 'expo-linking';
+import { Stack, useGlobalSearchParams, useRootNavigationState, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -18,6 +20,8 @@ function RootLayoutNav() {
   const colorScheme = useColorScheme();
 
   const rootNavigationState = useRootNavigationState();
+  const params = useGlobalSearchParams();
+  const url = Linking.useURL();
 
   useEffect(() => {
     if (loading) return;
@@ -26,13 +30,53 @@ function RootLayoutNav() {
     const inAuthGroup = segments[0] === '(auth)';
 
     if (!session && !inAuthGroup) {
-      // Redirect to login if not authenticated
       router.replace('/(auth)/login');
     } else if (session && inAuthGroup) {
-      // Redirect to home if authenticated
       router.replace('/');
+    } else if (session) {
+      const isPaymentFlow = segments[0] === 'payment' || (segments[0] === 'purchase' && segments[1] === 'callback');
+      
+      const checkAndRecoverPayment = async () => {
+        // Intensive check for payment results in URL/Params
+        const hasPaymentResult = params.imp_success || params.success || params.imp_uid;
+        const urlHasPaymentResult = url && (url.includes('imp_success') || url.includes('merchant_uid') || url.includes('success=true'));
+
+        if (!isPaymentFlow && (hasPaymentResult || urlHasPaymentResult)) {
+          
+          let targetParams: any = params;
+          if (urlHasPaymentResult && !hasPaymentResult) {
+            const parsed = Linking.parse(url || '');
+            targetParams = { ...targetParams, ...parsed.queryParams };
+          }
+
+          router.replace({
+            pathname: '/purchase/callback',
+            params: targetParams
+          });
+        } 
+        // FALLBACK: If we are at root with NO info, check AsyncStorage
+        else if (!isPaymentFlow && url === 'artis://' && segments.length === 1 && segments[0] === '(tabs)') {
+          try {
+            const stored = await AsyncStorage.getItem('PENDING_PAY_INFO');
+            if (stored) {
+               const context = JSON.parse(stored);
+               // Check if it was saved recently (last 10 mins)
+               if (Date.now() - context.timestamp < 1000 * 60 * 10) {
+                 router.replace({
+                   pathname: '/purchase/callback',
+                   params: { ...context, status: 'success', imp_uid: 'unknown_at_return' }
+                 });
+               }
+            }
+          } catch (e) {
+            // Recovery failed
+          }
+        }
+      };
+
+      checkAndRecoverPayment();
     }
-  }, [session, loading, segments, rootNavigationState?.key]);
+  }, [session, loading, segments, rootNavigationState?.key, params, url]);
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
@@ -44,6 +88,7 @@ function RootLayoutNav() {
         <Stack.Screen name="purchase/[id]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="payment/index" options={{ presentation: 'modal', headerShown: true, headerTitle: 'Payment' }} />
         <Stack.Screen name="purchase/callback" options={{ presentation: 'card', headerShown: false }} />
+        <Stack.Screen name="orders" options={{ presentation: 'card', headerShown: false }} />
       </Stack>
       <StatusBar style="auto" />
     </ThemeProvider>

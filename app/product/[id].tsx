@@ -129,7 +129,7 @@ export default function ProductDetailScreen() {
           style={[styles.buyButton, { backgroundColor: theme.tint }]}
           onPress={() => router.push(`/purchase/${product.id}`)}
         >
-          <Text style={[styles.buyButtonText, { color: '#FFF' }]}>Purchase Now</Text>
+          <Text style={[styles.buyButtonText, { color: theme.background }]}>Purchase Now</Text>
         </TouchableOpacity>
       </View>
     </SafeAreaView>

@@ -2,78 +2,147 @@ import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { supabase } from '@/lib/supabase';
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function PurchaseCallbackScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ 
-    status: string; 
+    status?: string; 
     imp_uid?: string; 
     merchant_uid?: string; 
     error_msg?: string;
     product_id?: string;
     amount?: string;
+    imp_success?: string;
+    success?: string;
   }>();
   
   const colorScheme = useColorScheme() ?? 'light';
   const theme = Colors[colorScheme];
-  const [loading, setLoading] = useState(params.status === 'success');
+  
+  const isDirectSuccess = params.imp_success === 'true' || params.success === 'true';
+  const isRecoverySuccess = params.status === 'success' && !!params.merchant_uid;
+  const isSuccess = isDirectSuccess || isRecoverySuccess;
+
+  const [loading, setLoading] = useState(isSuccess);
 
   useEffect(() => {
-    if (params.status === 'success') {
+    if (isSuccess) {
       recordOrder();
+    } else {
+      setLoading(false);
     }
-  }, []);
+  }, [params.imp_success, params.status, params.merchant_uid]);
 
   const recordOrder = async () => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error('User not found');
+      setLoading(true);
+      
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError) {
+        throw authError;
+      }
+      if (!user) {
+        throw new Error('User not found. Please log in again.');
+      }
+
+      // Attempt to recover missing info from AsyncStorage if params are missing
+      let productId = params.product_id;
+      let amount = params.amount;
+
+      if (!productId || !amount) {
+        const storedStr = await AsyncStorage.getItem('PENDING_PAY_INFO');
+        if (storedStr) {
+          const stored = JSON.parse(storedStr);
+          // Only use if merchant_uid matches or if params.merchant_uid is missing
+          if (!params.merchant_uid || stored.merchant_uid === params.merchant_uid) {
+            productId = productId || stored.product_id;
+            amount = amount || stored.amount;
+          }
+        }
+      }
+
+      // Check for existing order
+      if (params.merchant_uid) {
+        const { data: existing, error: checkError } = await supabase
+          .from('orders')
+          .select('id')
+          .eq('merchant_uid', params.merchant_uid)
+          .maybeSingle();
+        
+        if (checkError) {
+          // Silent error for check
+        }
+
+        if (existing) {
+          await AsyncStorage.removeItem('PENDING_PAY_INFO'); // Clear storage
+          setLoading(false);
+          return;
+        }
+      }
 
       // 1. Create Order
+      const orderPayload = {
+        user_id: user.id,
+        total_amount: Number(amount) || 0,
+        status: 'completed',
+        merchant_uid: params.merchant_uid || `mid_${Date.now()}`,
+        payment_id: params.imp_uid === 'unknown_at_return' ? null : params.imp_uid,
+      };
+
       const { data: order, error: orderError } = await supabase
         .from('orders')
-        .insert({
-          user_id: user.id,
-          total_amount: Number(params.amount) || 0,
-          status: 'completed',
-          // payment_id: params.imp_uid, // Add this column to 'orders' table if you want to track payment IDs
-        })
+        .insert(orderPayload)
         .select()
         .single();
 
-      if (orderError) throw orderError;
+      if (orderError) {
+        throw orderError;
+      }
 
       // 2. Create Order Item
-      if (params.product_id) {
+      if (productId && order) {
+        const itemPayload = {
+          order_id: order.id,
+          product_id: productId,
+          quantity: 1,
+          price_at_purchase: Number(amount) || 0,
+        };
+        
         const { error: itemError } = await supabase
           .from('order_items')
-          .insert({
-            order_id: order.id,
-            product_id: params.product_id,
-            quantity: 1,
-            price_at_purchase: Number(params.amount) || 0,
-          });
+          .insert(itemPayload);
 
-        if (itemError) throw itemError;
+        if (itemError) {
+          throw itemError;
+        }
+        
+        // Final cleanup
+        await AsyncStorage.removeItem('PENDING_PAY_INFO');
+        Alert.alert('Success', 'Order successfully recorded!');
+      } else {
+        if (order) {
+           Alert.alert('Success', 'Order created, but product details were missing.');
+           await AsyncStorage.removeItem('PENDING_PAY_INFO');
+        }
       }
-    } catch (error) {
-      console.error('Error recording order:', error);
+    } catch (error: any) {
+      Alert.alert('Order Error', error.message || 'Failed to record your order.');
     } finally {
       setLoading(false);
     }
   };
-
-  const isSuccess = params.status === 'success';
 
   if (loading) {
     return (
       <View style={[styles.container, styles.center, { backgroundColor: theme.background }]}>
         <ActivityIndicator size="large" color={theme.tint} />
         <Text style={[styles.loadingText, { color: theme.text }]}>Finalizing order...</Text>
+        <Text style={{ color: theme.muted, marginTop: 8, fontSize: 12 }}>ID: {params.merchant_uid}</Text>
       </View>
     );
   }
@@ -99,6 +168,15 @@ export default function PurchaseCallbackScreen() {
             : params.error_msg || 'An error occurred during the payment process.'}
         </Text>
 
+        {!isSuccess && (
+           <TouchableOpacity 
+            style={[styles.button, { backgroundColor: theme.secondary, marginBottom: 12 }]}
+            onPress={() => recordOrder()}
+          >
+            <Text style={[styles.buttonText, { color: theme.text, fontSize: 14 }]}>Retry Recording Order</Text>
+          </TouchableOpacity>
+        )}
+
         {isSuccess && (
           <View style={[styles.infoBox, { backgroundColor: theme.secondary }]}>
             <View style={styles.infoRow}>
@@ -114,10 +192,10 @@ export default function PurchaseCallbackScreen() {
 
         <TouchableOpacity 
           style={[styles.button, { backgroundColor: theme.tint }]}
-          onPress={() => router.replace('/')}
+          onPress={() => router.replace('/orders')}
         >
-          <Text style={styles.buttonText}>
-            {isSuccess ? 'Continue Shopping' : 'Back to Home'}
+          <Text style={[styles.buttonText, { color: theme.background }]}>
+            {isSuccess ? 'View My Orders' : 'Back to Home'}
           </Text>
         </TouchableOpacity>
       </View>
@@ -185,7 +263,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   buttonText: {
-    color: '#FFF',
     fontSize: 18,
     fontWeight: '700',
   },

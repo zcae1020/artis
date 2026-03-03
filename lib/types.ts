@@ -30,6 +30,8 @@ export interface Product {
 export interface Order {
   id: string;
   user_id: string;
+  merchant_uid: string | null;
+  payment_id: string | null;
   total_amount: number;
   status: 'pending' | 'completed' | 'cancelled';
   created_at: string;

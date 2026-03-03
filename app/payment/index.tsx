@@ -1,6 +1,7 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import IMP from 'iamport-react-native';
-import React from 'react';
+import React, { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 export default function PaymentScreen() {
@@ -20,12 +21,30 @@ export default function PaymentScreen() {
     product_id: string;
   }>();
 
+  useEffect(() => {
+    // Save context for recovery BEFORE starting payment
+    const saveContext = async () => {
+      try {
+        const context = {
+          merchant_uid: params.merchant_uid,
+          product_id: params.product_id,
+          amount: params.amount,
+          timestamp: Date.now()
+        };
+        await AsyncStorage.setItem('PENDING_PAY_INFO', JSON.stringify(context));
+      } catch (e) {
+        // Silent error
+      }
+    };
+    saveContext();
+  }, [params.merchant_uid]);
+
   const userCode = process.env.EXPO_PUBLIC_PORTONE_USER_CODE || 'iamport';
 
   const onCallback = (response: any) => {
-    // Navigate back to purchase screen with result
-    // response.imp_success or response.error_msg
-    const success = response.imp_success === 'true' || response.success === true;
+    const isImpSuccess = response.imp_success === true || response.imp_success === 'true';
+    const isSuccess = response.success === true || response.success === 'true';
+    const success = isImpSuccess || isSuccess;
     
     if (success) {
       router.replace({
@@ -39,11 +58,12 @@ export default function PaymentScreen() {
         }
       });
     } else {
+        const errorMsg = response.error_msg || response.message || 'Cancelled';
         router.replace({
             pathname: `/purchase/callback`,
             params: { 
                 status: 'failure', 
-                error_msg: response.error_msg,
+                error_msg: errorMsg,
                 product_id: params.product_id,
                 amount: params.amount
             }
@@ -55,15 +75,17 @@ export default function PaymentScreen() {
     pg: params.pg,
     pay_method: params.pay_method,
     name: params.name,
-    amount: params.amount,
+    amount: Number(params.amount) || 0, // MUST BE A NUMBER
     merchant_uid: params.merchant_uid,
     buyer_name: params.buyer_name,
     buyer_tel: params.buyer_tel,
     buyer_email: params.buyer_email,
     buyer_addr: params.buyer_addr,
     buyer_postcode: params.buyer_postcode || '',
-    app_scheme: params.app_scheme || 'artis',
+    app_scheme: 'artis',
     escrow: false,
+    // Using standard PortOne URL to trigger internal bridge callback
+    m_redirect_url: 'https://service.iamport.kr/payments/success', 
   };
 
   return (
