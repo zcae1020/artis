@@ -85,7 +85,7 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="experimental"
+        name="exhibition"
         options={{
           title: 'Explore',
           headerShown: false,
