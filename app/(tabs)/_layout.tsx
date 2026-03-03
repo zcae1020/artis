@@ -85,6 +85,16 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="experimental"
+        options={{
+          title: 'Explore',
+          headerShown: false,
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="sparkles-outline" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="profile"
         options={{
           title: 'Profile',
