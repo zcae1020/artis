@@ -5,13 +5,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
-    ActivityIndicator,
-    FlatList,
-    Image,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View
+  ActivityIndicator,
+  FlatList,
+  Image,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -87,9 +87,15 @@ export default function OrdersScreen() {
       <View style={styles.orderHeader}>
         <View>
           <Text style={[styles.orderDate, { color: theme.muted }]}>
-            {new Date(item.created_at).toLocaleDateString()}
+            {new Date(item.created_at).toLocaleString('ko-KR', {
+              year: 'numeric',
+              month: '2-digit',
+              day: '2-digit',
+              hour: '2-digit',
+              minute: '2-digit',
+              second: '2-digit',
+            })}
           </Text>
-          <Text style={[styles.orderId, { color: theme.text }]}>Order #{item.id.slice(0, 8).toUpperCase()}</Text>
         </View>
         <View style={[styles.statusBadge, { backgroundColor: item.status === 'completed' ? '#4CAF5020' : '#F4433620' }]}>
           <Text style={[styles.statusText, { color: item.status === 'completed' ? '#4CAF50' : '#F44336' }]}>
@@ -231,10 +237,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '500',
     marginBottom: 4,
-  },
-  orderId: {
-    fontSize: 14,
-    fontWeight: '700',
   },
   statusBadge: {
     paddingHorizontal: 10,

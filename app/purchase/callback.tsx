@@ -123,10 +123,8 @@ export default function PurchaseCallbackScreen() {
         
         // Final cleanup
         await AsyncStorage.removeItem('PENDING_PAY_INFO');
-        Alert.alert('Success', 'Order successfully recorded!');
       } else {
         if (order) {
-           Alert.alert('Success', 'Order created, but product details were missing.');
            await AsyncStorage.removeItem('PENDING_PAY_INFO');
         }
       }
@@ -142,7 +140,6 @@ export default function PurchaseCallbackScreen() {
       <View style={[styles.container, styles.center, { backgroundColor: theme.background }]}>
         <ActivityIndicator size="large" color={theme.tint} />
         <Text style={[styles.loadingText, { color: theme.text }]}>Finalizing order...</Text>
-        <Text style={{ color: theme.muted, marginTop: 8, fontSize: 12 }}>ID: {params.merchant_uid}</Text>
       </View>
     );
   }
@@ -178,16 +175,7 @@ export default function PurchaseCallbackScreen() {
         )}
 
         {isSuccess && (
-          <View style={[styles.infoBox, { backgroundColor: theme.secondary }]}>
-            <View style={styles.infoRow}>
-              <Text style={[styles.infoLabel, { color: theme.muted }]}>Order ID</Text>
-              <Text style={[styles.infoValue, { color: theme.text }]}>{params.merchant_uid}</Text>
-            </View>
-            <View style={styles.infoRow}>
-              <Text style={[styles.infoLabel, { color: theme.muted }]}>Transaction ID</Text>
-              <Text style={[styles.infoValue, { color: theme.text }]}>{params.imp_uid}</Text>
-            </View>
-          </View>
+          <View style={{ height: 32 }} />
         )}
 
         <TouchableOpacity 
@@ -236,24 +224,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 32,
     lineHeight: 22,
-  },
-  infoBox: {
-    width: '100%',
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 32,
-  },
-  infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  infoLabel: {
-    fontSize: 14,
-  },
-  infoValue: {
-    fontSize: 14,
-    fontWeight: '600',
   },
   button: {
     width: '100%',
