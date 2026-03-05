@@ -2,6 +2,7 @@ import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useAuth } from '@/hooks/useAuth';
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -27,7 +28,11 @@ export default function ProfileScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={styles.header}>
         <View style={[styles.avatarPlaceholder, { backgroundColor: theme.secondary }]}>
-          <Ionicons name="person" size={40} color={theme.icon} />
+          {profile?.avatar_url ? (
+            <Image source={{ uri: profile.avatar_url }} style={styles.fullAvatar} />
+          ) : (
+            <Ionicons name="person" size={40} color={theme.icon} />
+          )}
         </View>
         <Text style={[styles.name, { color: theme.text }]}>
           {profile?.full_name || user?.email?.split('@')[0]}
@@ -106,6 +111,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 16,
+    overflow: 'hidden',
+  },
+  fullAvatar: {
+    width: '100%',
+    height: '100%',
   },
   name: {
     fontSize: 22,

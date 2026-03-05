@@ -4,6 +4,8 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/lib/supabase';
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
@@ -32,14 +34,29 @@ export default function EditProfileScreen() {
   const [fullName, setFullName] = useState(profile?.full_name || '');
   const [bio, setBio] = useState(profile?.bio || '');
   const [instagramUrl, setInstagramUrl] = useState(profile?.instagram_url || '');
+  const [avatarUrl, setAvatarUrl] = useState(profile?.avatar_url || null);
 
   useEffect(() => {
     if (profile) {
       setFullName(profile.full_name || '');
       setBio(profile.bio || '');
       setInstagramUrl(profile.instagram_url || '');
+      setAvatarUrl(profile.avatar_url || null);
     }
   }, [profile]);
+
+  const pickImage = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+
+    if (!result.canceled) {
+      setAvatarUrl(result.assets[0].uri);
+    }
+  };
 
   const handleSave = async () => {
     if (!fullName.trim()) {
@@ -52,12 +69,45 @@ export default function EditProfileScreen() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('Not authenticated');
 
+      let finalAvatarUrl = avatarUrl;
+      
+      // Upload image if it's a new local image
+      if (avatarUrl && !avatarUrl.startsWith('http')) {
+        const fileName = `${user.id}/${Date.now()}.jpg`;
+        let fileData: any;
+
+        if (Platform.OS === 'web') {
+          const response = await fetch(avatarUrl);
+          fileData = await response.blob();
+        } else {
+          const response = await fetch(avatarUrl);
+          fileData = await response.arrayBuffer();
+        }
+
+        const { error: uploadError } = await supabase.storage
+          .from('avatars') // Use the new dedicated avatars bucket
+          .upload(fileName, fileData, {
+            contentType: 'image/jpeg',
+            cacheControl: '3600',
+            upsert: true,
+          });
+
+        if (uploadError) throw new Error(`Upload failed: ${uploadError.message}`);
+
+        const { data: { publicUrl } } = supabase.storage
+          .from('avatars')
+          .getPublicUrl(fileName);
+        
+        finalAvatarUrl = publicUrl;
+      }
+
       const { error } = await supabase
         .from('profiles')
         .update({
           full_name: fullName,
           bio: bio,
           instagram_url: instagramUrl,
+          avatar_url: finalAvatarUrl,
           updated_at: new Date().toISOString(),
         })
         .eq('id', user.id);
@@ -89,6 +139,19 @@ export default function EditProfileScreen() {
         </View>
 
         <ScrollView contentContainerStyle={styles.scrollContent}>
+          <View style={styles.avatarContainer}>
+            <TouchableOpacity onPress={pickImage} style={[styles.avatarWrapper, { backgroundColor: theme.secondary }]}>
+              {avatarUrl ? (
+                <Image source={{ uri: avatarUrl }} style={styles.avatar} />
+              ) : (
+                <Ionicons name="camera-outline" size={32} color={theme.muted} />
+              )}
+            </TouchableOpacity>
+            <TouchableOpacity onPress={pickImage}>
+              <Text style={[styles.changePhotoText, { color: theme.tint }]}>Change Photo</Text>
+            </TouchableOpacity>
+          </View>
+
           <CustomInput 
             label="Full Name" 
             placeholder="Your full name" 
@@ -170,6 +233,27 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: 24,
+  },
+  avatarContainer: {
+    alignItems: 'center',
+    marginBottom: 32,
+  },
+  avatarWrapper: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    justifyContent: 'center',
+    alignItems: 'center',
+    overflow: 'hidden',
+    marginBottom: 12,
+  },
+  avatar: {
+    width: '100%',
+    height: '100%',
+  },
+  changePhotoText: {
+    fontSize: 14,
+    fontWeight: '600',
   },
   inputGroup: {
     marginBottom: 24,
