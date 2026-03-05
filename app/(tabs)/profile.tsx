@@ -29,14 +29,27 @@ export default function ProfileScreen() {
         <View style={[styles.avatarPlaceholder, { backgroundColor: theme.secondary }]}>
           <Ionicons name="person" size={40} color={theme.icon} />
         </View>
-        <Text style={[styles.email, { color: theme.text }]}>{user?.email}</Text>
-        <Text style={[styles.role, { color: theme.muted }]}>
-          Role: {profile?.role ? profile.role.charAt(0).toUpperCase() + profile.role.slice(1) : 'Loading...'}
+        <Text style={[styles.name, { color: theme.text }]}>
+          {profile?.full_name || user?.email?.split('@')[0]}
         </Text>
+        <Text style={[styles.role, { color: theme.muted }]}>
+          {profile?.role ? profile.role.charAt(0).toUpperCase() + profile.role.slice(1) : 'Loading...'}
+        </Text>
+        {profile?.bio && (
+          <Text style={[styles.bio, { color: theme.text }]} numberOfLines={2}>
+            {profile.bio}
+          </Text>
+        )}
+        
+        <TouchableOpacity 
+          style={[styles.editButton, { backgroundColor: theme.secondary }]}
+          onPress={() => router.push('/profile/edit')}
+        >
+          <Text style={[styles.editButtonText, { color: theme.text }]}>Edit Profile</Text>
+        </TouchableOpacity>
       </View>
 
       <View style={styles.section}>
-
         <TouchableOpacity style={[styles.menuItem, { borderBottomColor: theme.border }]}>
           <Ionicons name="heart-outline" size={24} color={theme.text} />
           <Text style={[styles.menuText, { color: theme.text }]}>Wishlist</Text>
@@ -94,13 +107,32 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 16,
   },
-  email: {
-    fontSize: 20,
-    fontWeight: '700',
+  name: {
+    fontSize: 22,
+    fontWeight: '800',
+    marginBottom: 4,
   },
   role: {
     fontSize: 14,
-    marginTop: 4,
+    fontWeight: '600',
+    opacity: 0.6,
+    marginBottom: 12,
+  },
+  bio: {
+    fontSize: 14,
+    textAlign: 'center',
+    paddingHorizontal: 40,
+    marginBottom: 20,
+    lineHeight: 20,
+  },
+  editButton: {
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 20,
+  },
+  editButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
   },
   section: {
     marginTop: 20,
