@@ -1,5 +1,6 @@
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useWishlist } from '@/hooks/useWishlist';
 import { supabase } from '@/lib/supabase';
 import { Product } from '@/lib/types';
 import { Ionicons } from '@expo/vector-icons';
@@ -26,6 +27,9 @@ export default function ProductDetailScreen() {
 
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
+  const { isInWishlist, toggleWishlist } = useWishlist();
+
+  const isFavorite = product ? isInWishlist(product.id) : false;
 
   useEffect(() => {
     if (id) {
@@ -80,6 +84,17 @@ export default function ProductDetailScreen() {
             onPress={() => router.back()}
           >
             <Ionicons name="chevron-back" size={24} color="#000" />
+          </TouchableOpacity>
+
+          <TouchableOpacity 
+            style={[styles.favoriteButton, { backgroundColor: 'rgba(255,255,255,0.9)' }]}
+            onPress={() => product && toggleWishlist(product.id)}
+          >
+            <Ionicons 
+              name={isFavorite ? "heart" : "heart-outline"} 
+              size={24} 
+              color={isFavorite ? "#FF3B30" : "#000"} 
+            />
           </TouchableOpacity>
         </View>
 
@@ -150,9 +165,12 @@ const styles = StyleSheet.create({
   },
   header: {
     position: 'absolute',
-    top: 50,
     left: 20,
+    right: 20,
     zIndex: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   backButton: {
     width: 44,
@@ -165,6 +183,19 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 3,
+  },
+  favoriteButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+    marginLeft: 'auto',
   },
   imageContainer: {
     height: 450,

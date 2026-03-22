@@ -55,7 +55,10 @@ export default function ProfileScreen() {
       </View>
 
       <View style={styles.section}>
-        <TouchableOpacity style={[styles.menuItem, { borderBottomColor: theme.border }]}>
+        <TouchableOpacity 
+          style={[styles.menuItem, { borderBottomColor: theme.border }]}
+          onPress={() => router.push('/wishlist')}
+        >
           <Ionicons name="heart-outline" size={24} color={theme.text} />
           <Text style={[styles.menuText, { color: theme.text }]}>Wishlist</Text>
           <Ionicons name="chevron-forward" size={20} color={theme.muted} />

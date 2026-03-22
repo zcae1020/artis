@@ -1,15 +1,16 @@
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useWishlist } from '@/hooks/useWishlist';
 import { Product } from '@/lib/types';
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import {
-  ActivityIndicator,
-  Image,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View
+    ActivityIndicator,
+    Image,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View
 } from 'react-native';
 
 interface ProductCardProps {
@@ -22,6 +23,14 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onPress }) =>
   const theme = Colors[colorScheme];
   const [imageLoaded, setImageLoaded] = React.useState(false);
   const [imageError, setImageError] = React.useState(false);
+  const { isInWishlist, toggleWishlist } = useWishlist();
+  
+  const isFavorite = isInWishlist(product.id);
+
+  const handleToggleFavorite = (e: any) => {
+    e.stopPropagation();
+    toggleWishlist(product.id);
+  };
 
   return (
     <TouchableOpacity
@@ -51,8 +60,19 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onPress }) =>
           />
         )}
         
-        <TouchableOpacity style={styles.favoriteButton}>
-          <Ionicons name="heart-outline" size={18} color="white" />
+        <TouchableOpacity 
+          style={[
+            styles.favoriteButton, 
+            isFavorite && { backgroundColor: 'white' }
+          ]} 
+          onPress={handleToggleFavorite}
+          activeOpacity={0.7}
+        >
+          <Ionicons 
+            name={isFavorite ? "heart" : "heart-outline"} 
+            size={18} 
+            color={isFavorite ? "#FF3B30" : "white"} 
+          />
         </TouchableOpacity>
       </View>
       <View style={styles.infoContainer}>

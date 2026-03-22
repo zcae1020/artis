@@ -57,3 +57,9 @@ export interface ShippingAddress {
   is_default: boolean;
   created_at: string;
 }
+export interface WishlistItem {
+  id: string;
+  user_id: string;
+  product_id: string;
+  created_at: string;
+}
