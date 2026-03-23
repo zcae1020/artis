@@ -5,7 +5,12 @@ import { supabase } from '@/lib/supabase';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
+import {
+  RichEditor,
+  RichToolbar,
+  actions,
+} from 'react-native-pell-rich-editor';
 import {
   ActivityIndicator,
   Alert,
@@ -19,6 +24,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { RichText } from '@/components/RichText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function ArtistUploadScreen() {
@@ -35,6 +41,8 @@ export default function ArtistUploadScreen() {
   const [image, setImage] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(!!editId);
+  const [isPreview, setIsPreview] = useState(false);
+  const richText = useRef<RichEditor>(null);
 
   useEffect(() => {
     if (editId) {
@@ -78,6 +86,93 @@ export default function ArtistUploadScreen() {
 
     if (!result.canceled) {
       setImage(result.assets[0].uri);
+    }
+  };
+
+  const pickDescriptionImage = async () => {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        quality: 0.8,
+      });
+
+      if (!result.canceled && result.assets[0].uri) {
+        setUploading(true);
+        const imageUri = result.assets[0].uri;
+        const fileName = `${user?.id}/desc_${Date.now()}.jpg`;
+        
+        let fileData: any;
+        if (Platform.OS === 'web') {
+          const response = await fetch(imageUri);
+          fileData = await response.blob();
+        } else {
+          const response = await fetch(imageUri);
+          fileData = await response.arrayBuffer();
+        }
+
+        const { data, error: uploadError } = await supabase.storage
+          .from('products')
+          .upload(fileName, fileData, {
+            contentType: 'image/jpeg',
+            cacheControl: '3600',
+            upsert: false,
+          });
+
+        if (uploadError) throw uploadError;
+
+        const { data: { publicUrl } } = supabase.storage
+          .from('products')
+          .getPublicUrl(fileName);
+        
+        // Insert HTML image tag into editor
+        const imgHtml = `<img src="${publicUrl}" style="width: 100%; border-radius: 12px; margin: 10px 0;" />`;
+        if (Platform.OS === 'web') {
+          setDescription((prev: string) => prev + imgHtml);
+        } else {
+          richText.current?.insertImage(publicUrl);
+          setDescription((prev: string) => prev + imgHtml);
+        }
+      }
+    } catch (error: any) {
+      Alert.alert('Error', 'Failed to upload description image: ' + error.message);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const promptYouTube = () => {
+    if (Platform.OS === 'web') {
+      const url = window.prompt('Enter YouTube URL:');
+      if (url) handleYouTubeUrl(url);
+    } else {
+      Alert.prompt(
+        'Add YouTube Video',
+        'Paste the YouTube video link here:',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'OK', onPress: (url?: string) => url && handleYouTubeUrl(url) }
+        ],
+        'plain-text'
+      );
+    }
+  };
+
+  const handleYouTubeUrl = (url: string) => {
+    const videoIdMatch = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([^&?]{11})/);
+    if (videoIdMatch && videoIdMatch[1]) {
+      const videoId = videoIdMatch[1];
+      const iframeHtml = `<div style="margin: 10px 0; border-radius: 12px; overflow: hidden; aspect-ratio: 16/9; width: 100%; background: #000;">
+        <iframe src="https://www.youtube.com/embed/${videoId}" width="100%" height="100%" frameborder="0" allowfullscreen></iframe>
+      </div><p>&nbsp;</p>`;
+      if (Platform.OS === 'web') {
+        setDescription((prev: string) => prev + iframeHtml);
+      } else {
+        richText.current?.insertHTML(iframeHtml);
+        setDescription((prev: string) => prev + iframeHtml);
+      }
+    } else {
+      Alert.alert('Error', 'Invalid YouTube URL. Please make sure it is a valid link.');
     }
   };
 
@@ -127,32 +222,65 @@ export default function ArtistUploadScreen() {
           finalImageUrl = publicUrl;
         }
 
+        let finalDescriptionValue = description;
+        if (Platform.OS !== 'web') {
+          try {
+            const latest = await richText.current?.getContentHtml();
+            if (latest) finalDescriptionValue = latest;
+          } catch (e) {
+            console.warn('RichEditor getContentHtml failed, using state:', e);
+          }
+        }
+
         if (editId) {
+          const cleanId = editId.trim();
+          
+          // Verify ownership for better error messages
+          const { data: checkData } = await supabase
+            .from('products')
+            .select('artist_id')
+            .eq('id', cleanId)
+            .maybeSingle();
+          
+          if (!checkData) {
+            throw new Error(`Artwork not found with ID: ${cleanId}`);
+          }
+
+          if (checkData.artist_id !== user?.id) {
+            throw new Error(`Ownership Mismatch!\nYour ID: ${user?.id}\nOwner ID: ${checkData.artist_id}`);
+          }
+
+          const numericPrice = parseFloat(price.toString().replace(/,/g, ''));
+
           // Update existing
-          const { error: dbError } = await supabase
+          const { data: updateData, error: dbError } = await supabase
             .from('products')
             .update({
               title,
-              description: description || null,
-              price: parseFloat(price),
+              description: finalDescriptionValue || null,
+              price: numericPrice,
               image_url: finalImageUrl,
+              artist_id: user?.id,
             })
-            .eq('id', editId);
+            .eq('id', cleanId)
+            .select('id');
 
-          if (dbError) throw new Error(`Update error: ${dbError.message}`);
-          Alert.alert('Success', 'Your artwork has been updated!');
+          if (dbError) throw dbError;
+          
+          if (!updateData || updateData.length === 0) {
+            throw new Error('Update failed: 0 rows affected. This happens if the RLS UPDATE policy is missing or blocking this action even though you can see the product.');
+          }
         } else {
           // Insert new
           const { error: dbError } = await supabase.from('products').insert({
             title,
-            description: description || null,
+            description: finalDescriptionValue || null,
             price: parseFloat(price),
             image_url: finalImageUrl,
             artist_id: user?.id,
           });
 
-          if (dbError) throw new Error(`Database error: ${dbError.message}`);
-          Alert.alert('Success', 'Your artwork has been published!');
+          if (dbError) throw dbError;
         }
         
         router.back();
@@ -232,20 +360,102 @@ export default function ArtistUploadScreen() {
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={[styles.label, { color: theme.text }]}>Description</Text>
-            <TextInput
-              style={[
-                styles.input, 
-                styles.textArea, 
-                { backgroundColor: theme.secondary, color: theme.text, borderColor: theme.border }
-              ]}
-              placeholder="Describe the story behind this piece..."
-              placeholderTextColor={theme.muted}
-              multiline
-              numberOfLines={4}
-              value={description}
-              onChangeText={setDescription}
-            />
+            <View style={styles.labelRow}>
+              <Text style={[styles.label, { color: theme.text }]}>Description</Text>
+              <View style={styles.tabButtons}>
+                <TouchableOpacity 
+                  onPress={() => setIsPreview(false)}
+                  style={[styles.tabButton, !isPreview && { borderBottomColor: theme.tint }]}
+                >
+                  <Text style={[styles.tabButtonText, { color: !isPreview ? theme.text : theme.muted }]}>Write</Text>
+                </TouchableOpacity>
+                <TouchableOpacity 
+                  onPress={() => setIsPreview(true)}
+                  style={[styles.tabButton, isPreview && { borderBottomColor: theme.tint }]}
+                >
+                  <Text style={[styles.tabButtonText, { color: isPreview ? theme.text : theme.muted }]}>Preview</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+            
+            {!isPreview ? (
+              <View style={[styles.editorContainer, { borderColor: theme.border }]}>
+                {Platform.OS !== 'web' && (
+                  <RichToolbar
+                    editor={richText}
+                    actions={[
+                      actions.setBold,
+                      actions.setItalic,
+                      actions.insertBulletsList,
+                      actions.insertOrderedList,
+                      actions.insertLink,
+                      actions.setStrikethrough,
+                      actions.setUnderline,
+                      actions.undo,
+                      actions.redo,
+                    ]}
+                    style={[styles.richToolbar, { backgroundColor: theme.secondary }]}
+                    iconTint={theme.text}
+                    selectedIconTint={theme.tint}
+                  />
+                )}
+                
+                <View style={styles.toolbar}>
+                  <TouchableOpacity 
+                    style={[styles.helperButton, { backgroundColor: theme.secondary }]} 
+                    onPress={pickDescriptionImage}
+                  >
+                    <Ionicons name="image-outline" size={18} color={theme.text} />
+                    <Text style={[styles.helperButtonText, { color: theme.text }]}>Add Image</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity 
+                    style={[styles.helperButton, { backgroundColor: theme.secondary }]} 
+                    onPress={promptYouTube}
+                  >
+                    <Ionicons name="logo-youtube" size={18} color="#FF0000" />
+                    <Text style={[styles.helperButtonText, { color: theme.text }]}>Add Video</Text>
+                  </TouchableOpacity>
+                </View>
+
+                <ScrollView style={styles.editorScroll}>
+                  {Platform.OS === 'web' ? (
+                    <TextInput
+                      style={[
+                        styles.plainInput, 
+                        { color: theme.text, backgroundColor: theme.secondary }
+                      ]}
+                      placeholder="Describe your artwork... (HTML icons above will insert tags)"
+                      placeholderTextColor={theme.muted}
+                      multiline
+                      value={description}
+                      onChangeText={setDescription}
+                    />
+                  ) : (
+                    <RichEditor
+                      ref={richText}
+                      initialContentHTML={description}
+                      onChange={setDescription}
+                      placeholder="Describe your artwork with rich details..."
+                      editorStyle={{
+                        backgroundColor: theme.secondary,
+                        color: theme.text,
+                        placeholderColor: theme.muted,
+                        contentCSSText: 'font-family: sans-serif; font-size: 16px;',
+                      }}
+                      style={styles.richEditor}
+                      useContainer={false}
+                    />
+                  )}
+                </ScrollView>
+              </View>
+            ) : (
+              <View style={[styles.previewArea, { backgroundColor: theme.secondary, borderColor: theme.border }]}>
+                 <RichText content={description || '*No content to preview*'} />
+              </View>
+            )}
+            <Text style={[styles.hintText, { color: theme.muted }]}>
+              Tip: {Platform.OS === 'web' ? 'Type naturally. HTML tags will be rendered correctly.' : 'Use the professional toolbar above to format your description.'}
+            </Text>
           </View>
 
           <View style={styles.inputGroup}>
@@ -361,9 +571,87 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   textArea: {
-    height: 120,
+    height: 180,
     paddingTop: 16,
     textAlignVertical: 'top',
+  },
+  labelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  helperButtons: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  editorContainer: {
+    borderRadius: 16,
+    overflow: 'hidden',
+    borderWidth: 1,
+    minHeight: 400,
+  },
+  richToolbar: {
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(0,0,0,0.05)',
+  },
+  richEditor: {
+    minHeight: 300,
+    flex: 1,
+  },
+  editorScroll: {
+    maxHeight: 500,
+  },
+  plainInput: {
+    minHeight: 300,
+    padding: 16,
+    fontSize: 16,
+    textAlignVertical: 'top',
+  },
+  toolbar: {
+    flexDirection: 'row',
+    gap: 12,
+    padding: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(0,0,0,0.05)',
+  },
+  helperButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 10,
+    gap: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.05)',
+  },
+  helperButtonText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  tabButtons: {
+    flexDirection: 'row',
+    gap: 16,
+  },
+  tabButton: {
+    paddingVertical: 4,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
+  },
+  tabButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  previewArea: {
+    minHeight: 220,
+    borderRadius: 12,
+    padding: 16,
+    borderWidth: 1,
+  },
+  hintText: {
+    fontSize: 12,
+    marginTop: 6,
+    fontStyle: 'italic',
   },
   submitButton: {
     height: 56,

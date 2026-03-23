@@ -4,6 +4,7 @@ import { useWishlist } from '@/hooks/useWishlist';
 import { supabase } from '@/lib/supabase';
 import { Product } from '@/lib/types';
 import { Ionicons } from '@expo/vector-icons';
+import { RichText } from '@/components/RichText';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
@@ -128,9 +129,7 @@ export default function ProductDetailScreen() {
           <View style={[styles.divider, { backgroundColor: theme.border }]} />
           
           <Text style={[styles.descriptionTitle, { color: theme.text }]}>About this artwork</Text>
-          <Text style={[styles.description, { color: theme.muted }]}>
-            {product.description || 'No description available for this piece.'}
-          </Text>
+          <RichText content={product.description || 'No description available for this piece.'} />
         </View>
       </ScrollView>
 
