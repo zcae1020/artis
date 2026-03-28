@@ -23,6 +23,7 @@ import {
   TouchableOpacity,
   View,
   useWindowDimensions,
+  Modal,
 } from 'react-native';
 import { RichText } from '@/components/RichText';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -42,6 +43,8 @@ export default function ArtistUploadScreen() {
   const [uploading, setUploading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(!!editId);
   const [isPreview, setIsPreview] = useState(false);
+  const [youtubeModalVisible, setYoutubeModalVisible] = useState(false);
+  const [youtubeUrlInput, setYoutubeUrlInput] = useState('');
   const richText = useRef<RichEditor>(null);
 
   useEffect(() => {
@@ -146,15 +149,8 @@ export default function ArtistUploadScreen() {
       const url = window.prompt('Enter YouTube URL:');
       if (url) handleYouTubeUrl(url);
     } else {
-      Alert.prompt(
-        'Add YouTube Video',
-        'Paste the YouTube video link here:',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'OK', onPress: (url?: string) => url && handleYouTubeUrl(url) }
-        ],
-        'plain-text'
-      );
+      setYoutubeUrlInput('');
+      setYoutubeModalVisible(true);
     }
   };
 
@@ -162,9 +158,7 @@ export default function ArtistUploadScreen() {
     const videoIdMatch = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([^&?]{11})/);
     if (videoIdMatch && videoIdMatch[1]) {
       const videoId = videoIdMatch[1];
-      const iframeHtml = `<div style="margin: 10px 0; border-radius: 12px; overflow: hidden; aspect-ratio: 16/9; width: 100%; background: #000;">
-        <iframe src="https://www.youtube.com/embed/${videoId}" width="100%" height="100%" frameborder="0" allowfullscreen></iframe>
-      </div><p>&nbsp;</p>`;
+      const iframeHtml = `<iframe src="https://www.youtube.com/embed/${videoId}" width="100%" height="auto" frameborder="0" allowfullscreen></iframe><p>&nbsp;</p>`;
       if (Platform.OS === 'web') {
         setDescription((prev: string) => prev + iframeHtml);
       } else {
@@ -485,6 +479,38 @@ export default function ArtistUploadScreen() {
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      <Modal visible={youtubeModalVisible} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: theme.background }]}>
+            <Text style={[styles.modalTitle, { color: theme.text }]}>Add YouTube Video</Text>
+            <Text style={[styles.modalMessage, { color: theme.text }]}>Paste the YouTube video link here:</Text>
+            <TextInput 
+              style={[styles.modalInput, { borderColor: theme.border, color: theme.text }]}
+              placeholder="https://youtu.be/..."
+              placeholderTextColor={theme.muted}
+              value={youtubeUrlInput}
+              onChangeText={setYoutubeUrlInput}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            <View style={styles.modalButtons}>
+              <TouchableOpacity onPress={() => setYoutubeModalVisible(false)} style={styles.modalButton}>
+                <Text style={{ color: theme.text }}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity 
+                onPress={() => {
+                  setYoutubeModalVisible(false);
+                  if (youtubeUrlInput) handleYouTubeUrl(youtubeUrlInput);
+                }} 
+                style={[styles.modalButtonPrimary, { backgroundColor: theme.tint }]}
+              >
+                <Text style={[styles.modalButtonPrimaryText, { color: theme.background }]}>OK</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -667,5 +693,50 @@ const styles = StyleSheet.create({
   backButton: {
     marginTop: 20,
     padding: 10,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  modalContent: {
+    padding: 24,
+    borderRadius: 16,
+    gap: 16,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  modalMessage: {
+    fontSize: 14,
+  },
+  modalInput: {
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 14,
+    fontSize: 16,
+  },
+  modalButtons: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 12,
+    marginTop: 8,
+  },
+  modalButton: {
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    justifyContent: 'center',
+  },
+  modalButtonPrimary: {
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 10,
+    justifyContent: 'center',
+  },
+  modalButtonPrimaryText: {
+    fontWeight: '700',
   },
 });
