@@ -63,6 +63,13 @@ export default function PurchaseScreen() {
         .single();
 
       if (error) throw error;
+      
+      if (data && data.is_sold_out) {
+        Alert.alert('품절된 상품', '이미 판매된 작품입니다.');
+        router.back();
+        return;
+      }
+
       setProduct(data);
     } catch (error) {
       console.error('Error fetching product:', error);

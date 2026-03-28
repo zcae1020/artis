@@ -106,6 +106,11 @@ export default function ProductDetailScreen() {
             style={styles.image}
             resizeMode="cover"
           />
+          {product.is_sold_out && (
+            <View style={styles.soldOutBadgeLarge}>
+              <Text style={styles.soldOutTextLarge}>SOLD OUT</Text>
+            </View>
+          )}
         </View>
 
         {/* Product Info */}
@@ -124,7 +129,14 @@ export default function ProductDetailScreen() {
           </View>
 
           <Text style={[styles.title, { color: theme.text }]}>{product.title}</Text>
-          <Text style={[styles.price, { color: theme.tint }]}>₩ {product.price.toLocaleString()}</Text>
+          <View style={styles.priceRow}>
+            <Text style={[styles.price, { color: theme.tint }]}>₩ {product.price.toLocaleString()}</Text>
+            {product.is_sold_out && (
+              <View style={[styles.inlineBadge, { backgroundColor: theme.secondary }]}>
+                <Text style={[styles.inlineBadgeText, { color: theme.muted }]}>품절</Text>
+              </View>
+            )}
+          </View>
           
           <View style={[styles.divider, { backgroundColor: theme.border }]} />
           
@@ -140,10 +152,16 @@ export default function ProductDetailScreen() {
            <Text style={[styles.bottomPrice, { color: theme.text }]}>₩ {product.price.toLocaleString()}</Text>
         </View>
         <TouchableOpacity 
-          style={[styles.buyButton, { backgroundColor: theme.tint }]}
-          onPress={() => router.push(`/purchase/${product.id}`)}
+          style={[
+            styles.buyButton, 
+            { backgroundColor: product.is_sold_out ? theme.border : theme.tint }
+          ]}
+          onPress={() => !product.is_sold_out && router.push(`/purchase/${product.id}`)}
+          disabled={product.is_sold_out}
         >
-          <Text style={[styles.buyButtonText, { color: theme.background }]}>Purchase Now</Text>
+          <Text style={[styles.buyButtonText, { color: product.is_sold_out ? theme.muted : theme.background }]}>
+            {product.is_sold_out ? '품절된 상품입니다' : '구매하기'}
+          </Text>
         </TouchableOpacity>
       </View>
     </SafeAreaView>
@@ -282,6 +300,38 @@ const styles = StyleSheet.create({
   },
   buyButtonText: {
     fontSize: 18,
+    fontWeight: '700',
+  },
+  soldOutBadgeLarge: {
+    position: 'absolute',
+    top: '40%',
+    alignSelf: 'center',
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 8,
+    borderWidth: 2,
+    borderColor: '#fff',
+  },
+  soldOutTextLarge: {
+    color: '#fff',
+    fontSize: 24,
+    fontWeight: '900',
+    letterSpacing: 4,
+  },
+  priceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 24,
+  },
+  inlineBadge: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 6,
+  },
+  inlineBadgeText: {
+    fontSize: 14,
     fontWeight: '700',
   },
 });

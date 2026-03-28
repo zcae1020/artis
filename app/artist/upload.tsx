@@ -40,6 +40,7 @@ export default function ArtistUploadScreen() {
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
   const [image, setImage] = useState<string | null>(null);
+  const [isSoldOut, setIsSoldOut] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(!!editId);
   const [isPreview, setIsPreview] = useState(false);
@@ -67,6 +68,7 @@ export default function ArtistUploadScreen() {
         setDescription(data.description || '');
         setPrice(data.price.toString());
         setImage(data.image_url);
+        setIsSoldOut(!!data.is_sold_out);
       }
     } catch (error: any) {
       Alert.alert('Error', 'Failed to load artwork details: ' + error.message);
@@ -255,6 +257,7 @@ export default function ArtistUploadScreen() {
               price: numericPrice,
               image_url: finalImageUrl,
               artist_id: user?.id,
+              is_sold_out: isSoldOut,
             })
             .eq('id', cleanId)
             .select('id');
@@ -272,6 +275,7 @@ export default function ArtistUploadScreen() {
             price: parseFloat(price),
             image_url: finalImageUrl,
             artist_id: user?.id,
+            is_sold_out: isSoldOut,
           });
 
           if (dbError) throw dbError;
@@ -463,6 +467,34 @@ export default function ArtistUploadScreen() {
               onChangeText={setPrice}
             />
           </View>
+
+          {/* Sold Out Toggle */}
+          {editId && (
+            <View style={[styles.inputGroup, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10 }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.label, { color: theme.text }]}>Mark as Sold Out</Text>
+                <Text style={[styles.hintText, { color: theme.muted, marginTop: 2 }]}>
+                  This will prevent users from purchasing the artwork.
+                </Text>
+              </View>
+              <TouchableOpacity 
+                onPress={() => setIsSoldOut(!isSoldOut)}
+                style={[
+                  styles.toggleContainer, 
+                  { backgroundColor: isSoldOut ? theme.tint : theme.secondary, borderColor: theme.border }
+                ]}
+                activeOpacity={0.8}
+              >
+                <View style={[
+                  styles.toggleCircle, 
+                  { 
+                    backgroundColor: '#fff', 
+                    transform: [{ translateX: isSoldOut ? 24 : 4 }] 
+                  }
+                ]} />
+              </TouchableOpacity>
+            </View>
+          )}
 
           <TouchableOpacity 
             style={[styles.submitButton, { backgroundColor: theme.text }]} 
@@ -738,5 +770,22 @@ const styles = StyleSheet.create({
   },
   modalButtonPrimaryText: {
     fontWeight: '700',
+  },
+  toggleContainer: {
+    width: 56,
+    height: 32,
+    borderRadius: 16,
+    justifyContent: 'center',
+    borderWidth: 1,
+  },
+  toggleCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
   },
 });

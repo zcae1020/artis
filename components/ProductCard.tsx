@@ -59,6 +59,14 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onPress }) =>
             onError={() => setImageError(true)}
           />
         )}
+
+        {product.is_sold_out && (
+          <View style={styles.soldOutOverlay}>
+            <View style={styles.soldOutBadge}>
+              <Text style={styles.soldOutText}>품절</Text>
+            </View>
+          </View>
+        )}
         
         <TouchableOpacity 
           style={[
@@ -155,6 +163,27 @@ const styles = StyleSheet.create({
     marginTop: 3,
     fontWeight: '500',
     opacity: 0.6,
+  },
+  soldOutOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 2,
+  },
+  soldOutBadge: {
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.3)',
+  },
+  soldOutText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '900',
+    letterSpacing: 2,
   },
 });
 

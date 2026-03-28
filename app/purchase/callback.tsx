@@ -120,6 +120,16 @@ export default function PurchaseCallbackScreen() {
         if (itemError) {
           throw itemError;
         }
+
+        // 3. Mark Product as Sold Out (Since quantity is always 1)
+        const { error: productUpdateError } = await supabase
+          .from('products')
+          .update({ is_sold_out: true })
+          .eq('id', productId);
+        
+        if (productUpdateError) {
+          console.warn('Failed to mark product as sold out:', productUpdateError);
+        }
         
         // Final cleanup
         await AsyncStorage.removeItem('PENDING_PAY_INFO');

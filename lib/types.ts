@@ -22,6 +22,7 @@ export interface Product {
   price: number;
   image_url: string;
   artist_id: string; // references profiles.id
+  is_sold_out?: boolean;
   created_at: string;
   // Join data
   artist_profile?: Profile;
