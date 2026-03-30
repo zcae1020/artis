@@ -91,7 +91,6 @@ function RootLayoutNav() {
         <Stack.Screen name="purchase/callback" options={{ presentation: 'card', headerShown: false }} />
         <Stack.Screen name="orders" options={{ presentation: 'card', headerShown: false }} />
         <Stack.Screen name="profile/edit" options={{ presentation: 'modal', headerShown: false }} />
-        <Stack.Screen name="wishlist" options={{ presentation: 'card', headerShown: false }} />
       </Stack>
       <StatusBar style="auto" />
     </ThemeProvider>

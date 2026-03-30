@@ -51,7 +51,8 @@
           "com.wooricard.wpay",
           "hanamopay",
           "hanapay"
-        ]
+        ],
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {

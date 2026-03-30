@@ -15,7 +15,6 @@ import {
     TouchableOpacity,
     View
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function WishlistScreen() {
   const colorScheme = useColorScheme() ?? 'light';
@@ -70,18 +69,7 @@ export default function WishlistScreen() {
   );
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={styles.header}>
-        <TouchableOpacity 
-          style={styles.backButton}
-          onPress={() => router.back()}
-        >
-          <Ionicons name="chevron-back" size={28} color={theme.text} />
-        </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: theme.text }]}>My Wishlist</Text>
-        <View style={{ width: 44 }} /> 
-      </View>
-
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
       {loading || wishlistLoading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={theme.tint} />
@@ -92,7 +80,7 @@ export default function WishlistScreen() {
           <Text style={[styles.emptyText, { color: theme.muted }]}>Your wishlist is empty</Text>
           <TouchableOpacity 
             style={[styles.exploreButton, { backgroundColor: theme.tint }]}
-            onPress={() => router.replace('/')}
+            onPress={() => router.replace('/(tabs)')}
           >
             <Text style={[styles.exploreButtonText, { color: theme.background }]}>Explore Artworks</Text>
           </TouchableOpacity>
@@ -107,30 +95,13 @@ export default function WishlistScreen() {
           showsVerticalScrollIndicator={false}
         />
       )}
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  backButton: {
-    width: 44,
-    height: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: '700',
   },
   center: {
     flex: 1,
